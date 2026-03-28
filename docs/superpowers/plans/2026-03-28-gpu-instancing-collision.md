@@ -1013,19 +1013,20 @@ public class CollisionSystem
 
                 // 碰撞发生
                 ulong key = MakePairKey(ea, eb);
+
+                // 先查旧表判断 Enter/Stay（在溢出判断之前，避免 pairOverflowCount 污染）
+                bool wasCollidingPrev = FindInTable(pairKeys, pairActive, key);
+
                 int slot = FindOrInsertSlot(currentPairKeys, currentPairActive, key);
                 if (slot < 0)
                 {
                     pairOverflowCount++;
-                    continue; // 哈希表已满，跳过（不记录事件，也不影响 Exit 扫描）
+                    continue; // 哈希表已满，跳过
                 }
                 currentPairActive[slot] = true;
                 currentPairKeys[slot] = key;
 
-                // 判断 Enter 或 Stay
-                // 溢出帧中 pairKeys 是冻结的旧快照，Enter/Stay 分类不可靠，统一报告 Enter
-                bool wasColliding = (pairOverflowCount == 0) && FindInTable(pairKeys, pairActive, key);
-                AddEvent(ea, eb, wasColliding ? (byte)1 : (byte)0);
+                AddEvent(ea, eb, wasCollidingPrev ? (byte)1 : (byte)0);
             }
         }
     }
