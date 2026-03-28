@@ -337,8 +337,11 @@ public class CollisionConfig : ScriptableObject
     public const int MAX_LAYERS = 8;
 
     [Header("空间网格")]
-    [Tooltip("网格单元格大小，建议为最大碰撞体直径的 1.5~2 倍")]
+    [Tooltip("网格单元格大小，必须 >= 2 * maxColliderRadius")]
     public float gridCellSize = 2f;
+
+    [Tooltip("所有碰撞体的最大半径，用于运行时断言校验")]
+    public float maxColliderRadius = 0.5f;
 
     [Header("碰撞层矩阵")]
     [Tooltip("8x8 碰撞层矩阵，展开为一维数组，layerMatrix[a * MAX_LAYERS + b] = true 表示层 a 和层 b 之间检测碰撞")]
@@ -880,6 +883,9 @@ public class CollisionSystem
     private readonly ulong[] currentPairKeys;
     private readonly bool[] currentPairActive;
 
+    // 溢出计数（用于诊断）
+    private int pairOverflowCount;
+
     public CollisionSystem(EntityManager em, CollisionConfig config, float worldWidth, float worldHeight, int maxEvents = 10000)
     {
         this.em = em;
@@ -887,9 +893,8 @@ public class CollisionSystem
         this.grid = new UniformGrid(worldWidth, worldHeight, config.gridCellSize, em.Capacity);
 
         // 断言：gridCellSize 必须 >= 2 * 最大碰撞体半径，否则宽阶段会漏检
-        // 使用者需确保所有碰撞体尺寸不超过 gridCellSize / 2
-        Debug.Assert(config.gridCellSize > 0f,
-            "[CollisionSystem] gridCellSize must be > 0. Set it to >= 2x the largest collider radius.");
+        Debug.Assert(config.gridCellSize >= 2f * config.maxColliderRadius,
+            $"[CollisionSystem] gridCellSize ({config.gridCellSize}) must be >= 2x maxColliderRadius ({config.maxColliderRadius}).");
 
         events = new CollisionEvent[maxEvents];
         eventCount = 0;
@@ -905,6 +910,7 @@ public class CollisionSystem
     public void Update(int frameCount)
     {
         eventCount = 0;
+        pairOverflowCount = 0;
 
         // 清空当前帧碰撞对
         System.Array.Clear(currentPairActive, 0, pairCapacity);
@@ -954,18 +960,27 @@ public class CollisionSystem
 
         // 生成 Exit 事件：上一帧存在但当前帧不存在的碰撞对
         // 注意：必须通过 key 查找而非槽位比较，因为开放地址哈希表的槽位跨帧不稳定
-        for (int i = 0; i < pairCapacity; i++)
+        // 当哈希表溢出时，currentPairActive 不完整，跳过 Exit 扫描避免误发事件
+        if (pairOverflowCount == 0)
         {
-            if (!pairActive[i]) continue;
-            ulong key = pairKeys[i];
-            if (FindInTable(currentPairKeys, currentPairActive, key)) continue;
-            // 上帧碰撞，本帧未碰撞 → Exit
-            int ea = (int)(key >> 32);
-            int eb = (int)(key & 0xFFFFFFFF);
-            if (em.AliveFlags[ea] && em.AliveFlags[eb])
+            for (int i = 0; i < pairCapacity; i++)
             {
-                AddEvent(ea, eb, 2); // Exit
+                if (!pairActive[i]) continue;
+                ulong key = pairKeys[i];
+                if (FindInTable(currentPairKeys, currentPairActive, key)) continue;
+                // 上帧碰撞，本帧未碰撞 → Exit
+                int ea = (int)(key >> 32);
+                int eb = (int)(key & 0xFFFFFFFF);
+                if (em.AliveFlags[ea] && em.AliveFlags[eb])
+                {
+                    AddEvent(ea, eb, 2); // Exit
+                }
             }
+        }
+
+        if (pairOverflowCount > 0)
+        {
+            Debug.LogWarning($"[CollisionSystem] Pair hash table overflow: {pairOverflowCount} pairs dropped. Consider increasing entity capacity or reducing active collisions.");
         }
 
         // 交换碰撞对缓存
@@ -996,7 +1011,11 @@ public class CollisionSystem
                 // 碰撞发生
                 ulong key = MakePairKey(ea, eb);
                 int slot = FindOrInsertSlot(currentPairKeys, currentPairActive, key);
-                if (slot < 0) continue; // 哈希表已满，跳过
+                if (slot < 0)
+                {
+                    pairOverflowCount++;
+                    continue; // 哈希表已满，跳过（不记录事件，也不影响 Exit 扫描）
+                }
                 currentPairActive[slot] = true;
                 currentPairKeys[slot] = key;
 
@@ -1323,7 +1342,6 @@ Shader "UnityScience/SpriteInstancing"
             {
                 Varyings output;
                 UNITY_SETUP_INSTANCE_ID(input);
-                UNITY_TRANSFER_INSTANCE_ID(input, output);
 
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
 
