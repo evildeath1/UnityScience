@@ -184,8 +184,14 @@ public class EntityManagerTests
         em.RebuildActiveIndices();
         int[] active = em.GetActiveIndices(out int count);
         Assert.AreEqual(2, count);
-        Assert.Contains(a, active[..count]);
-        Assert.Contains(c, active[..count]);
+        bool foundA = false, foundC = false;
+        for (int i = 0; i < count; i++)
+        {
+            if (active[i] == a) foundA = true;
+            if (active[i] == c) foundC = true;
+        }
+        Assert.IsTrue(foundA);
+        Assert.IsTrue(foundC);
     }
 }
 ```
@@ -548,8 +554,8 @@ public class UniformGrid
         {
             cellEntities[cellIdx][count] = entityIndex;
             cellEntityCounts[cellIdx] = count + 1;
+            TotalInserted++;
         }
-        TotalInserted++;
     }
 
     public int[] GetCellEntities(int cellX, int cellY, out int count)
@@ -634,7 +640,7 @@ public class CollisionSystemTests
         // 层 0 vs 层 1 碰撞，每帧检测
         config.SetLayerCollision(0, 1, true, 1);
 
-        system = new CollisionSystem(em, config, 100f, 100f);
+        system = new CollisionSystem(em, config, 100f, 100f, 200);
     }
 
     [TearDown]
@@ -874,13 +880,18 @@ public class CollisionSystem
     private readonly ulong[] currentPairKeys;
     private readonly bool[] currentPairActive;
 
-    public CollisionSystem(EntityManager em, CollisionConfig config, float worldWidth, float worldHeight)
+    public CollisionSystem(EntityManager em, CollisionConfig config, float worldWidth, float worldHeight, int maxEvents = 10000)
     {
         this.em = em;
         this.config = config;
         this.grid = new UniformGrid(worldWidth, worldHeight, config.gridCellSize, em.Capacity);
 
-        events = new CollisionEvent[em.Capacity]; // 用 capacity 作为 maxEvents
+        // 断言：gridCellSize 必须 >= 2 * 最大碰撞体半径，否则宽阶段会漏检
+        // 使用者需确保所有碰撞体尺寸不超过 gridCellSize / 2
+        Debug.Assert(config.gridCellSize > 0f,
+            "[CollisionSystem] gridCellSize must be > 0. Set it to >= 2x the largest collider radius.");
+
+        events = new CollisionEvent[maxEvents];
         eventCount = 0;
 
         // 哈希表容量为实体容量的 2 倍，减少冲突
@@ -942,18 +953,18 @@ public class CollisionSystem
         }
 
         // 生成 Exit 事件：上一帧存在但当前帧不存在的碰撞对
+        // 注意：必须通过 key 查找而非槽位比较，因为开放地址哈希表的槽位跨帧不稳定
         for (int i = 0; i < pairCapacity; i++)
         {
-            if (pairActive[i] && !currentPairActive[i])
+            if (!pairActive[i]) continue;
+            ulong key = pairKeys[i];
+            if (FindInTable(currentPairKeys, currentPairActive, key)) continue;
+            // 上帧碰撞，本帧未碰撞 → Exit
+            int ea = (int)(key >> 32);
+            int eb = (int)(key & 0xFFFFFFFF);
+            if (em.AliveFlags[ea] && em.AliveFlags[eb])
             {
-                // 解码 pair key
-                ulong key = pairKeys[i];
-                int ea = (int)(key >> 32);
-                int eb = (int)(key & 0xFFFFFFFF);
-                if (em.AliveFlags[ea] && em.AliveFlags[eb])
-                {
-                    AddEvent(ea, eb, 2); // Exit
-                }
+                AddEvent(ea, eb, 2); // Exit
             }
         }
 
@@ -985,6 +996,7 @@ public class CollisionSystem
                 // 碰撞发生
                 ulong key = MakePairKey(ea, eb);
                 int slot = FindOrInsertSlot(currentPairKeys, currentPairActive, key);
+                if (slot < 0) continue; // 哈希表已满，跳过
                 currentPairActive[slot] = true;
                 currentPairKeys[slot] = key;
 
@@ -1054,18 +1066,20 @@ public class CollisionSystem
     private int FindOrInsertSlot(ulong[] keys, bool[] active, ulong key)
     {
         int slot = (int)(key % (ulong)pairCapacity);
-        while (active[slot] && keys[slot] != key)
+        for (int probe = 0; probe < pairCapacity; probe++)
         {
+            if (!active[slot] || keys[slot] == key) return slot;
             slot = (slot + 1) % pairCapacity;
         }
-        return slot;
+        return -1; // 哈希表已满
     }
 
     private bool FindInTable(ulong[] keys, bool[] active, ulong key)
     {
         int slot = (int)(key % (ulong)pairCapacity);
-        while (active[slot])
+        for (int probe = 0; probe < pairCapacity; probe++)
         {
+            if (!active[slot]) return false;
             if (keys[slot] == key) return true;
             slot = (slot + 1) % pairCapacity;
         }
@@ -1295,7 +1309,6 @@ Shader "UnityScience/SpriteInstancing"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float4 color : COLOR;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             TEXTURE2D(_MainTex);
@@ -1323,7 +1336,6 @@ Shader "UnityScience/SpriteInstancing"
 
             half4 frag(Varyings input) : SV_Target
             {
-                UNITY_SETUP_INSTANCE_ID(input);
                 half4 texColor = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
                 return texColor * input.color;
             }
@@ -1512,7 +1524,7 @@ public class GameManager : MonoBehaviour
     {
         entityManager = new EntityManager(entityConfig.maxEntityCount, entityConfig.maxCollisionEvents);
         movementSystem = new MovementSystem(entityManager);
-        collisionSystem = new CollisionSystem(entityManager, collisionConfig, worldWidth, worldHeight);
+        collisionSystem = new CollisionSystem(entityManager, collisionConfig, worldWidth, worldHeight, entityConfig.maxCollisionEvents);
         spriteInstanceManager = new SpriteInstanceManager(entityManager, renderConfig);
         frameCount = 0;
     }

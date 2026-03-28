@@ -61,8 +61,8 @@ CollisionSystem
   │     ├── gridCellSize: float          — 网格单元格大小
   │     ├── layerMatrix: bool[,]         — 碰撞层矩阵（哪些层之间检测）
   │     ├── layerPriority: int[]         — 每层优先级（决定检测频率）
-  │     └── timeSliceRules: Dictionary<(layer,layer), int>
-  │           └── key=(层A,层B), value=每N帧检测一次（1=每帧，2=隔帧，3=每3帧）
+  │     └── timeSliceIntervals: int[MAX_LAYERS * MAX_LAYERS]
+  │           └── 一维数组展开，timeSliceIntervals[a * MAX_LAYERS + b] = 每N帧检测一次（避免 Dictionary 装箱）
   │
   ├── UniformGrid（空间网格）
   │     ├── cellSize 由 CollisionConfig 驱动
