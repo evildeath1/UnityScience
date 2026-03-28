@@ -1023,7 +1023,8 @@ public class CollisionSystem
                 currentPairKeys[slot] = key;
 
                 // 判断 Enter 或 Stay
-                bool wasColliding = FindInTable(pairKeys, pairActive, key);
+                // 溢出帧中 pairKeys 是冻结的旧快照，Enter/Stay 分类不可靠，统一报告 Enter
+                bool wasColliding = (pairOverflowCount == 0) && FindInTable(pairKeys, pairActive, key);
                 AddEvent(ea, eb, wasColliding ? (byte)1 : (byte)0);
             }
         }
