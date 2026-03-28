@@ -340,7 +340,7 @@ public class CollisionConfig : ScriptableObject
     [Tooltip("网格单元格大小，必须 >= 2 * maxColliderRadius")]
     public float gridCellSize = 2f;
 
-    [Tooltip("所有碰撞体的最大半径，用于运行时断言校验")]
+    [Tooltip("所有碰撞体的最大覆盖半径（圆形=半径，AABB=max(halfW,halfH)），用于运行时断言校验")]
     public float maxColliderRadius = 0.5f;
 
     [Header("碰撞层矩阵")]
@@ -980,12 +980,15 @@ public class CollisionSystem
 
         if (pairOverflowCount > 0)
         {
+            // 溢出时保留上一帧缓存不变，避免不完整快照导致下帧误发 Exit/Enter
             Debug.LogWarning($"[CollisionSystem] Pair hash table overflow: {pairOverflowCount} pairs dropped. Consider increasing entity capacity or reducing active collisions.");
         }
-
-        // 交换碰撞对缓存
-        System.Array.Copy(currentPairKeys, pairKeys, pairCapacity);
-        System.Array.Copy(currentPairActive, pairActive, pairCapacity);
+        else
+        {
+            // 仅在非溢出帧更新碰撞对缓存
+            System.Array.Copy(currentPairKeys, pairKeys, pairCapacity);
+            System.Array.Copy(currentPairActive, pairActive, pairCapacity);
+        }
     }
 
     private void CheckCellPairs(int[] cellA, int countA, int[] cellB, int countB, bool sameCell, int frameCount)
