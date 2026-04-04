@@ -19,6 +19,10 @@ public class EntityManager
     public ushort[] AnimDataIds;
     public bool[] AnimEnabled;
 
+    // Light2D shadow caster
+    public bool[] ShadowCasterFlags;
+    public ShadowShapeType[] ShadowShapeTypes;
+
     // 对象池
     public int Capacity { get; private set; }
     public int ActiveCount { get; private set; }
@@ -49,6 +53,9 @@ public class EntityManager
         AnimDataIds = new ushort[capacity];
         AnimEnabled = new bool[capacity];
 
+        ShadowCasterFlags = new bool[capacity];
+        ShadowShapeTypes = new ShadowShapeType[capacity];
+
         freeStack = new int[capacity];
         freeTop = capacity;
         for (int i = capacity - 1; i >= 0; i--)
@@ -75,6 +82,8 @@ public class EntityManager
         AnimTimes[idx] = 0f;
         AnimDataIds[idx] = 0;
         AnimEnabled[idx] = false;
+        ShadowCasterFlags[idx] = false;
+        ShadowShapeTypes[idx] = ShadowShapeType.FromCollider;
         ActiveCount++;
         return idx;
     }
