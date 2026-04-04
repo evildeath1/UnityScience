@@ -25,7 +25,9 @@ public class Light2DManager : MonoBehaviour
     private void Awake()
     {
         data = new Light2DData(config.maxLights, config.maxOccluders);
-        shadowSystem = new Shadow2DSystem(data, config.shadowLength, config.maxEdgesPerOccluder);
+        // maxTotalEdges accounts for both static occluders and potential ECS entities
+        int maxTotalEdges = config.maxOccluders * 4 + config.maxOccluders * config.maxEdgesPerOccluder;
+        shadowSystem = new Shadow2DSystem(data, config.shadowLength, config.maxEdgesPerOccluder, maxTotalEdges);
 
         EnsureMaterials();
         mainCamera = Camera.main;
@@ -36,6 +38,7 @@ public class Light2DManager : MonoBehaviour
     private void OnDestroy()
     {
         lightRenderer?.Dispose();
+        shadowSystem?.Dispose();
     }
 
     // --- Light API ---
@@ -62,14 +65,13 @@ public class Light2DManager : MonoBehaviour
 
     public void SetLightEnabled(int lightId, bool enabled)
     {
-        if (enabled && !data.LightActive[lightId])
-        {
-            data.LightActive[lightId] = true;
-        }
-        else if (!enabled && data.LightActive[lightId])
-        {
-            data.LightActive[lightId] = false;
-        }
+        if (enabled == data.LightActive[lightId]) return;
+        data.LightActive[lightId] = enabled;
+        // Keep ActiveLightCount in sync
+        if (enabled)
+            data.IncrementActiveLightCount();
+        else
+            data.DecrementActiveLightCount();
     }
 
     // --- Occluder API ---
@@ -112,8 +114,6 @@ public class Light2DManager : MonoBehaviour
             adapter.Sync();
             shadowSystem.SetMergedEdges(adapter.GetMergedEdges(), adapter.MergedEdgeCount);
         }
-
-        shadowSystem.Update();
 
         if (mainCamera == null) mainCamera = Camera.main;
         if (mainCamera != null)

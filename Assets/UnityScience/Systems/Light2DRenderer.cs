@@ -1,4 +1,3 @@
-// Assets/UnityScience/Systems/Light2DRenderer.cs
 using UnityEngine;
 
 public class Light2DRenderer
@@ -51,9 +50,14 @@ public class Light2DRenderer
         RenderTexture.active = lightRT;
         GL.Clear(true, true, config.ambientColor);
 
-        // Step 2: For each active light, draw light + shadow
+        // Step 2: Set up camera matrices for rendering to RT
+        GL.PushMatrix();
+        GL.LoadProjectionMatrix(GL.GetGPUProjectionMatrix(camera.projectionMatrix, true));
+        Matrix4x4 viewMatrix = camera.worldToCameraMatrix;
+
+        // Step 3: Per-light shadow generation and rendering
         int lightCap = data.LightPositions.Length;
-        Matrix4x4 identity = Matrix4x4.identity;
+        shadowSystem.PrepareEdges();
 
         for (int li = 0; li < lightCap; li++)
         {
@@ -73,15 +77,17 @@ public class Light2DRenderer
             lightMaterial.SetFloat(LightRadiusId, radius);
             lightMaterial.SetFloat(LightFalloffId, falloff);
 
-            Matrix4x4 lightMatrix = Matrix4x4.TRS(
+            Matrix4x4 lightWorldMatrix = Matrix4x4.TRS(
                 new Vector3(pos.x, pos.y, 0f),
                 Quaternion.identity,
                 new Vector3(radius * 2f, radius * 2f, 1f)
             );
             lightMaterial.SetPass(0);
-            Graphics.DrawMeshNow(quadMesh, lightMatrix);
+            Graphics.DrawMeshNow(quadMesh, viewMatrix * lightWorldMatrix);
 
-            // Draw shadow mesh
+            // Generate shadow geometry for THIS light only
+            shadowSystem.GenerateForLight(li);
+
             if (shadowSystem.VertexCount > 0)
             {
                 shadowMaterial.SetVector(LightPosId, new Vector4(pos.x, pos.y, 0, 0));
@@ -89,11 +95,14 @@ public class Light2DRenderer
                 shadowMaterial.SetFloat(LightRadiusId, radius);
                 shadowMaterial.SetFloat(LightFalloffId, falloff);
                 shadowMaterial.SetPass(0);
-                Graphics.DrawMeshNow(shadowSystem.ShadowMesh, identity);
+                Graphics.DrawMeshNow(shadowSystem.ShadowMesh, viewMatrix);
             }
         }
 
-        // Step 3: Optional blur
+        shadowSystem.FinishFrame();
+        GL.PopMatrix();
+
+        // Step 4: Optional blur
         if (config.blurQuality != BlurQuality.None)
         {
             int passes = (int)config.blurQuality;
@@ -106,7 +115,7 @@ public class Light2DRenderer
             }
         }
 
-        // Step 4: Composite onto screen
+        // Step 5: Composite onto screen
         RenderTexture.active = prev;
         compositeMaterial.SetTexture(LightRTId, lightRT);
 

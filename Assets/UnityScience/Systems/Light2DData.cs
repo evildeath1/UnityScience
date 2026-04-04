@@ -89,6 +89,9 @@ public class Light2DData
         ActiveLightCount--;
     }
 
+    public void IncrementActiveLightCount() { ActiveLightCount++; }
+    public void DecrementActiveLightCount() { ActiveLightCount--; }
+
     public int AddOccluderEdge(Vector2 start, Vector2 end)
     {
         if (occluderFreeTop == 0) return -1;
