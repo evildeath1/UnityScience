@@ -101,15 +101,15 @@ public class SDFFrameAnimatorTests
         go.AddComponent<MeshFilter>();
         go.AddComponent<MeshRenderer>();
         var animator = go.AddComponent<SDFFrameAnimator>();
-        animator.data = CreateTestData(); // 10 frames, 10fps, duration 0.9s
+        animator.data = CreateTestData(); // 10 frames, 10fps, loop duration 1.0s
         animator.loop = true;
         animator.playOnAwake = false;
 
         animator.Play();
-        animator.Tick(1.0f);
+        animator.Tick(1.5f);
 
         Assert.IsTrue(animator.IsPlaying);
-        Assert.Less(animator.CurrentTime, 0.9f);
+        Assert.Less(animator.CurrentTime, 1.0f);
 
         Object.DestroyImmediate(go);
         Object.DestroyImmediate(animator.data);
@@ -122,7 +122,7 @@ public class SDFFrameAnimatorTests
         go.AddComponent<MeshFilter>();
         go.AddComponent<MeshRenderer>();
         var animator = go.AddComponent<SDFFrameAnimator>();
-        animator.data = CreateTestData(); // duration 0.9s
+        animator.data = CreateTestData(); // non-loop duration = (10-1)/10 = 0.9s
         animator.loop = false;
         animator.playOnAwake = false;
 
@@ -143,12 +143,12 @@ public class SDFFrameAnimatorTests
         go.AddComponent<MeshFilter>();
         go.AddComponent<MeshRenderer>();
         var animator = go.AddComponent<SDFFrameAnimator>();
-        animator.data = CreateTestData(); // duration 0.9s
+        animator.data = CreateTestData(); // loop=true (default), duration = 10/10 = 1.0s
         animator.playOnAwake = false;
 
         animator.SetNormalizedTime(0.5f);
 
-        Assert.AreEqual(0.45f, animator.CurrentTime, 0.001f);
+        Assert.AreEqual(0.5f, animator.CurrentTime, 0.001f);
 
         Object.DestroyImmediate(go);
         Object.DestroyImmediate(animator.data);
@@ -161,11 +161,11 @@ public class SDFFrameAnimatorTests
         go.AddComponent<MeshFilter>();
         go.AddComponent<MeshRenderer>();
         var animator = go.AddComponent<SDFFrameAnimator>();
-        animator.data = CreateTestData(); // duration 0.9s
+        animator.data = CreateTestData(); // loop=true (default), duration = 1.0s
         animator.playOnAwake = false;
 
         animator.Play();
-        animator.Tick(0.45f);
+        animator.Tick(0.5f);
 
         Assert.AreEqual(0.5f, animator.NormalizedTime, 0.01f);
 

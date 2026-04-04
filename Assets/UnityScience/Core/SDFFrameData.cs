@@ -15,6 +15,16 @@ public class SDFFrameData : ScriptableObject
     [Tooltip("Max distance in pixels used when generating SDF (for shader reconstruction)")]
     public float sdfMaxDistance = 16f;
 
+    /// <summary>
+    /// Total duration in seconds. Looping uses frameCount/fps (last frame blends back to first),
+    /// non-looping uses (frameCount-1)/fps (stops at last frame).
+    /// </summary>
+    public float GetDuration(bool loop)
+    {
+        if (frameCount <= 1 || fps <= 0f) return 0f;
+        return loop ? frameCount / fps : (frameCount - 1) / fps;
+    }
+
     public void GetFrameInterpolation(float time, bool loop, out int frameA, out int frameB, out float t)
     {
         if (frameCount <= 1 || fps <= 0f)
@@ -25,7 +35,7 @@ public class SDFFrameData : ScriptableObject
             return;
         }
 
-        float duration = (frameCount - 1) / fps;
+        float duration = GetDuration(loop);
         if (loop && duration > 0f)
             time %= duration;
         else

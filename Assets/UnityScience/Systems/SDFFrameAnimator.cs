@@ -31,8 +31,8 @@ public class SDFFrameAnimator : MonoBehaviour
     {
         get
         {
-            if (data == null || data.frameCount <= 1 || data.fps <= 0f) return 0f;
-            float duration = (data.frameCount - 1) / data.fps;
+            if (data == null) return 0f;
+            float duration = data.GetDuration(loop);
             return duration > 0f ? Mathf.Clamp01(_currentTime / duration) : 0f;
         }
     }
@@ -67,8 +67,9 @@ public class SDFFrameAnimator : MonoBehaviour
 
     public void SetNormalizedTime(float t)
     {
-        if (data == null || data.frameCount <= 1 || data.fps <= 0f) return;
-        float duration = (data.frameCount - 1) / data.fps;
+        if (data == null) return;
+        float duration = data.GetDuration(loop);
+        if (duration <= 0f) return;
         _currentTime = Mathf.Clamp01(t) * duration;
     }
 
@@ -78,7 +79,7 @@ public class SDFFrameAnimator : MonoBehaviour
 
         _currentTime += deltaTime;
 
-        float duration = (data.frameCount - 1) / data.fps;
+        float duration = data.GetDuration(loop);
         if (loop && duration > 0f)
         {
             _currentTime %= duration;

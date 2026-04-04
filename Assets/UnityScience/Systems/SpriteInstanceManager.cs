@@ -99,6 +99,12 @@ public class SpriteInstanceManager
                     batchFrameLerps[batchCount] = ft;
                 }
             }
+            else
+            {
+                batchFrameAUVs[batchCount] = Vector4.zero;
+                batchFrameBUVs[batchCount] = Vector4.zero;
+                batchFrameLerps[batchCount] = 0f;
+            }
 
             batchCount++;
 
@@ -120,7 +126,7 @@ public class SpriteInstanceManager
         propertyBlock.SetVectorArray(UVOffsetScaleId, batchUVs);
         propertyBlock.SetVectorArray(ColorId, batchColors);
 
-        if (material == _sdfMaterial && _sdfMaterial != null)
+        if (_sdfMaterial != null)
         {
             propertyBlock.SetVectorArray(FrameA_UVId, batchFrameAUVs);
             propertyBlock.SetVectorArray(FrameB_UVId, batchFrameBUVs);

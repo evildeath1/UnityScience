@@ -51,8 +51,9 @@ public class SDFFrameDataTests
     [Test]
     public void GetFrameInterpolation_Loop_Wraps()
     {
-        var data = CreateTestData(10, 10f);
-        data.GetFrameInterpolation(1.05f, true, out int frameA, out int frameB, out float t);
+        var data = CreateTestData(10, 10f); // loop duration = 10/10 = 1.0s
+        data.GetFrameInterpolation(1.15f, true, out int frameA, out int frameB, out float t);
+        // 1.15 mod 1.0 = 0.15, frameFloat = 1.5
         Assert.AreEqual(1, frameA);
         Assert.AreEqual(2, frameB);
         Assert.AreEqual(0.5f, t, 0.02f);

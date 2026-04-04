@@ -45,6 +45,7 @@ Shader "UnityScience/SDFFrameBlend"
                 float  frameLerp : TEXCOORD2;
                 float  sdfThreshold : TEXCOORD3;
                 float  sdfSoftness : TEXCOORD4;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             TEXTURE2D(_MainTex);
@@ -56,6 +57,7 @@ Shader "UnityScience/SDFFrameBlend"
             {
                 Varyings output;
                 UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
 
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
 
