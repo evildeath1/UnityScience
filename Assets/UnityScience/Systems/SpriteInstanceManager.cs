@@ -9,10 +9,18 @@ public class SpriteInstanceManager
     private readonly Matrix4x4[] batchMatrices;
     private readonly Vector4[] batchUVs;
     private readonly Vector4[] batchColors;
+    private readonly Vector4[] batchFrameAUVs;
+    private readonly Vector4[] batchFrameBUVs;
+    private readonly float[] batchFrameLerps;
     private readonly MaterialPropertyBlock propertyBlock;
 
     private static readonly int UVOffsetScaleId = Shader.PropertyToID("_UVOffsetScale");
     private static readonly int ColorId = Shader.PropertyToID("_Color");
+    private static readonly int FrameA_UVId = Shader.PropertyToID("_FrameA_UVOffsetScale");
+    private static readonly int FrameB_UVId = Shader.PropertyToID("_FrameB_UVOffsetScale");
+    private static readonly int FrameLerpId = Shader.PropertyToID("_FrameLerp");
+    private static readonly int SDFThresholdId = Shader.PropertyToID("_SDFThreshold");
+    private static readonly int SDFSoftnessId = Shader.PropertyToID("_SDFSoftness");
 
     public SpriteInstanceManager(EntityManager em, RenderConfig renderConfig)
     {
@@ -24,7 +32,24 @@ public class SpriteInstanceManager
         batchMatrices = new Matrix4x4[batchSize];
         batchUVs = new Vector4[batchSize];
         batchColors = new Vector4[batchSize];
+        batchFrameAUVs = new Vector4[batchSize];
+        batchFrameBUVs = new Vector4[batchSize];
+        batchFrameLerps = new float[batchSize];
         propertyBlock = new MaterialPropertyBlock();
+    }
+
+    private SDFFrameData[] _sdfFrameDataRegistry;
+    private Material _sdfMaterial;
+    private float _sdfThreshold = 0.5f;
+    private float _sdfSoftness = 0.02f;
+
+    public void SetSDFRenderConfig(SDFFrameData[] registry, Material sdfMaterial,
+        float threshold = 0.5f, float softness = 0.02f)
+    {
+        _sdfFrameDataRegistry = registry;
+        _sdfMaterial = sdfMaterial;
+        _sdfThreshold = threshold;
+        _sdfSoftness = softness;
     }
 
     public void Render()
@@ -37,6 +62,9 @@ public class SpriteInstanceManager
         var spriteIds = em.SpriteIds;
         var colors = em.Colors;
         var alive = em.AliveFlags;
+        var animTimes = em.AnimTimes;
+        var animDataIds = em.AnimDataIds;
+        var animEnabled = em.AnimEnabled;
         var spriteUVs = renderConfig.spriteUVs;
         int maxBatch = renderConfig.maxInstancesPerBatch;
 
@@ -58,33 +86,51 @@ public class SpriteInstanceManager
             Color32 c = colors[i];
             batchColors[batchCount] = new Vector4(c.r / 255f, c.g / 255f, c.b / 255f, c.a / 255f);
 
+            if (animEnabled[i] && _sdfFrameDataRegistry != null)
+            {
+                ushort dataId = animDataIds[i];
+                if (dataId < _sdfFrameDataRegistry.Length && _sdfFrameDataRegistry[dataId] != null)
+                {
+                    var sdfData = _sdfFrameDataRegistry[dataId];
+                    sdfData.GetFrameInterpolation(animTimes[i], true,
+                        out int fA, out int fB, out float ft);
+                    batchFrameAUVs[batchCount] = sdfData.frameUVs[fA];
+                    batchFrameBUVs[batchCount] = sdfData.frameUVs[fB];
+                    batchFrameLerps[batchCount] = ft;
+                }
+            }
+
             batchCount++;
 
             if (batchCount >= maxBatch)
             {
-                FlushBatch(batchCount);
+                FlushBatch(batchCount, renderConfig.instanceMaterial);
                 batchCount = 0;
             }
         }
 
         if (batchCount > 0)
         {
-            FlushBatch(batchCount);
+            FlushBatch(batchCount, renderConfig.instanceMaterial);
         }
     }
 
-    private void FlushBatch(int count)
+    private void FlushBatch(int count, Material material)
     {
         propertyBlock.SetVectorArray(UVOffsetScaleId, batchUVs);
         propertyBlock.SetVectorArray(ColorId, batchColors);
+
+        if (material == _sdfMaterial && _sdfMaterial != null)
+        {
+            propertyBlock.SetVectorArray(FrameA_UVId, batchFrameAUVs);
+            propertyBlock.SetVectorArray(FrameB_UVId, batchFrameBUVs);
+            propertyBlock.SetFloatArray(FrameLerpId, batchFrameLerps);
+            propertyBlock.SetFloat(SDFThresholdId, _sdfThreshold);
+            propertyBlock.SetFloat(SDFSoftnessId, _sdfSoftness);
+        }
+
         Graphics.DrawMeshInstanced(
-            quadMesh,
-            0,
-            renderConfig.instanceMaterial,
-            batchMatrices,
-            count,
-            propertyBlock
-        );
+            quadMesh, 0, material, batchMatrices, count, propertyBlock);
     }
 
     private static Mesh CreateQuadMesh()
