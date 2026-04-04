@@ -14,7 +14,7 @@ public class Shadow2DAdapter
     {
         this.em = em;
         this.lightData = lightData;
-        this.circleSegments = Mathf.Min(maxEdgesPerOccluder, 12);
+        this.circleSegments = Mathf.Min(maxEdgesPerOccluder, 8);
 
         int maxEntityEdges = em.Capacity * maxEdgesPerOccluder;
         int maxStaticEdges = lightData.StaticEdges.Length;
