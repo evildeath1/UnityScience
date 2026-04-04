@@ -15,6 +15,10 @@ public class EntityManager
     public bool[] AliveFlags;
     public ushort[] Tags;
 
+    public float[] AnimTimes;
+    public ushort[] AnimDataIds;
+    public bool[] AnimEnabled;
+
     // 对象池
     public int Capacity { get; private set; }
     public int ActiveCount { get; private set; }
@@ -41,6 +45,10 @@ public class EntityManager
         AliveFlags = new bool[capacity];
         Tags = new ushort[capacity];
 
+        AnimTimes = new float[capacity];
+        AnimDataIds = new ushort[capacity];
+        AnimEnabled = new bool[capacity];
+
         freeStack = new int[capacity];
         freeTop = capacity;
         for (int i = capacity - 1; i >= 0; i--)
@@ -64,6 +72,9 @@ public class EntityManager
         Rotations[idx] = 0f;
         Scales[idx] = Vector2.one;
         Colors[idx] = new Color32(255, 255, 255, 255);
+        AnimTimes[idx] = 0f;
+        AnimDataIds[idx] = 0;
+        AnimEnabled[idx] = false;
         ActiveCount++;
         return idx;
     }
