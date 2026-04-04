@@ -1,7 +1,7 @@
 {
     "name": "ParticleToSpriteSheet",
     "rootNamespace": "UnityScience.Editor.ParticleToSpriteSheet",
-    "references": [],
+    "references": ["SDFGenerator"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

@@ -1,7 +1,7 @@
 {
     "name": "EditModeTests",
     "rootNamespace": "",
-    "references": [],
+    "references": ["SDFGenerator"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

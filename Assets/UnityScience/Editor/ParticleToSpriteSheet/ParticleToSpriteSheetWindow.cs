@@ -14,6 +14,8 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
         private ExportFormat _exportFormat = ExportFormat.Both;
         private int _sheetColumns = 0; // 0 = auto
         private string _exportDir = "Assets/Export/SpriteSheets";
+        private bool _generateSDF = false;
+        private float _sdfMaxDistance = 16f;
 
         // --- State ---
         private BoundsResult _boundsResult;
@@ -148,6 +150,19 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
                 }
             }
             EditorGUILayout.EndHorizontal();
+
+            _generateSDF = EditorGUILayout.Toggle(
+                new GUIContent("Generate SDF", "Generate signed distance field sprite sheet alongside color sheet"),
+                _generateSDF);
+            if (_generateSDF)
+            {
+                EditorGUI.indentLevel++;
+                _sdfMaxDistance = EditorGUILayout.FloatField(
+                    new GUIContent("SDF Max Distance", "Maximum distance in pixels for SDF normalization"),
+                    _sdfMaxDistance);
+                _sdfMaxDistance = Mathf.Max(1f, _sdfMaxDistance);
+                EditorGUI.indentLevel--;
+            }
 
             EditorGUILayout.Space(8);
         }
@@ -301,7 +316,8 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
 
             string prefabName = _prefab.name;
             var exported = SpriteSheetPacker.ExportFrames(
-                frames, prefabName, _exportDir, _exportFormat, _fps, _sheetColumns);
+                frames, prefabName, _exportDir, _exportFormat, _fps, _sheetColumns,
+                _generateSDF, _sdfMaxDistance);
 
             // Load exported frames into playback preview
             _framePreview.LoadFrames(frames, _fps);

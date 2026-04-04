@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityScience.Editor.SDFGenerator;
 
 namespace UnityScience.Editor.ParticleToSpriteSheet
 {
@@ -20,7 +21,9 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
             string exportDir,
             ExportFormat format,
             int fps,
-            int sheetColumns = 0)
+            int sheetColumns = 0,
+            bool generateSDF = false,
+            float sdfMaxDistance = 16f)
         {
             if (frames == null || frames.Count == 0)
                 return new string[0];
@@ -36,9 +39,18 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
                 ExportIndividualPNGs(frames, prefabName, outputDir, exportedFiles);
             }
 
+            string sdfPath = null;
+            if (generateSDF)
+            {
+                sdfPath = ExportSDFSheet(frames, prefabName, exportDir, sheetColumns, sdfMaxDistance);
+                if (sdfPath != null)
+                    exportedFiles.Add(sdfPath);
+            }
+
             if (format == ExportFormat.SpriteSheet || format == ExportFormat.Both)
             {
-                ExportSpriteSheet(frames, prefabName, outputDir, fps, sheetColumns, exportedFiles);
+                ExportSpriteSheet(frames, prefabName, outputDir, fps, sheetColumns, exportedFiles,
+                    sdfPath, generateSDF ? sdfMaxDistance : 0f);
             }
 
             AssetDatabase.Refresh();
@@ -67,13 +79,41 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
             EditorUtility.ClearProgressBar();
         }
 
+        public static string ExportSDFSheet(
+            List<Texture2D> frames,
+            string prefabName,
+            string outputDir,
+            int sheetColumns,
+            float sdfMaxDistance)
+        {
+            if (frames == null || frames.Count == 0) return null;
+
+            int cols = sheetColumns > 0 ? sheetColumns : Mathf.CeilToInt(Mathf.Sqrt(frames.Count));
+
+            Texture2D sdfSheet = SDFGenerator.PackSDFSheet(frames.ToArray(), cols, sdfMaxDistance);
+            if (sdfSheet == null) return null;
+
+            string dir = Path.Combine(outputDir, prefabName);
+            if (!Directory.Exists(dir))
+                Directory.CreateDirectory(dir);
+
+            byte[] png = sdfSheet.EncodeToPNG();
+            string sdfPath = Path.Combine(dir, $"{prefabName}_sdf.png");
+            File.WriteAllBytes(sdfPath, png);
+
+            Object.DestroyImmediate(sdfSheet);
+            return sdfPath;
+        }
+
         private static void ExportSpriteSheet(
             List<Texture2D> frames,
             string prefabName,
             string outputDir,
             int fps,
             int sheetColumns,
-            List<string> exportedFiles)
+            List<string> exportedFiles,
+            string sdfTexturePath = null,
+            float sdfMaxDistance = 0f)
         {
             int frameW = frames[0].width;
             int frameH = frames[0].height;
@@ -115,7 +155,9 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
                 rows = rows,
                 frameWidth = frameW,
                 frameHeight = frameH,
-                fps = fps
+                fps = fps,
+                sdfTexturePath = sdfTexturePath ?? "",
+                sdfMaxDistance = sdfMaxDistance
             }, true);
             string jsonPath = Path.Combine(outputDir, $"{prefabName}_sheet.json");
             File.WriteAllText(jsonPath, json);
@@ -133,6 +175,8 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
             public int frameWidth;
             public int frameHeight;
             public int fps;
+            public string sdfTexturePath;
+            public float sdfMaxDistance;
         }
     }
 }

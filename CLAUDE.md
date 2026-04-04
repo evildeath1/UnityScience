@@ -20,7 +20,7 @@ unity -runTests -testPlatform EditMode -projectPath . -testFilter "Tick_LoopingC
 ```
 
 Tests are in `Assets/UnityScience/Tests/EditMode/` (assembly: EditModeTests, editor-only).
-6 test suites, 28+ tests: EntityManager, UniformGrid, CollisionSystem, MovementSystem, GPUAnimationData, GPUSpineAnimator.
+9 test suites, 50+ tests: EntityManager, UniformGrid, CollisionSystem, MovementSystem, GPUAnimationData, GPUSpineAnimator, SDFGenerator, SDFFrameData, SDFFrameAnimator.
 Tests use NUnit, instantiate systems/ScriptableObjects directly (no MonoBehaviour dependency for most; GPUSpineAnimator tests use `AddComponent` on temp GameObjects).
 
 ## Architecture
@@ -41,6 +41,7 @@ GPUSpineAnimator.Update()  — independent per-object, drives shader via Materia
 - **EntityManager** — SoA storage for all entity data (positions, velocities, rotations, scales, colliders, layers, sprites, colors, alive flags, tags). Object pool with free stack for O(1) spawn/despawn, pre-allocated to `EntityConfig.maxEntityCount` (default 20,000).
 - **EntityConfig / RenderConfig / CollisionConfig** — ScriptableObjects holding all tunable parameters. No hardcoded constants.
 - **GPUAnimationData** — ScriptableObject storing baked animation clip info, bone names, setup-pose matrices. Created by the Spine GPU Animation Baker.
+- **SDFFrameData** — ScriptableObject storing frame animation metadata (frame count, FPS, per-frame UVs, SDF max distance). Created by ParticleToSpriteSheet export or manually.
 
 ### Systems (Assets/UnityScience/Systems/)
 
@@ -50,16 +51,19 @@ GPUSpineAnimator.Update()  — independent per-object, drives shader via Materia
 - **SpriteInstanceManager** — Batches up to 1023 entities per `Graphics.DrawMeshInstanced()` call using MaterialPropertyBlock for UV/color data.
 - **GPUSpineAnimator** — Per-instance MonoBehaviour that drives GPU-skinned Spine animations. Supports `Play()` and `CrossFade()` with blend weights. Passes `_AnimParams`/`_BlendParams`/`_BlendWeight` to shader via MaterialPropertyBlock. CPU-side `GetBoneMatrix()` reads the animation texture for bone attachment.
 - **GPUBoneAttachment** — Mounts a Transform to a named bone from GPUSpineAnimator, with local offset support.
+- **SDFFrameAnimator** — Per-instance MonoBehaviour that drives SDF frame blend animations. Supports `Play()`, `Stop()`, `Pause()`, `SetNormalizedTime()`. Passes frame UV and interpolation data to shader via MaterialPropertyBlock.
 
 ### Shaders (Assets/UnityScience/Shaders/)
 
 - **SpriteInstancing.shader** — Sprite atlas GPU instancing for the entity system.
 - **SpineGPUSkinning.shader** — URP transparent shader that samples `_AnimTex` bone texture in the vertex stage, supporting animation blending.
+- **SDFFrameBlend** — Modular HLSL shader library (`Assets/UnityScience/Shaders/SDFFrameBlend/`) for SDF-based frame interpolation. `SDFFrameBlendInput.hlsl` declares per-instance properties, `SDFFrameBlend.hlsl` provides reusable blend functions. `SDFFrameBlend.shader` is a complete URP reference implementation. Can be included in any custom shader.
 
 ### Editor Tools (Assets/UnityScience/Editor/)
 
 - **ParticleToSpriteSheet** — EditorWindow (`Tools > UnityScience > Particle To Sprite Sheet`) that captures ParticleSystem frames into sprite sheets or individual PNGs with real-time preview. Own asmdef: `ParticleToSpriteSheet`.
 - **SpineGPUAnimationBaker** — EditorWindow (`Tools > UnityScience > Spine GPU Animation Baker`) that bakes Spine skeleton animations into a bone texture + mesh + GPUAnimationData + material. Depends on `spine-unity`. Own asmdef: `SpineGPUAnimation`.
+- **SDFGenerator** — Static utility class (`Assets/UnityScience/Editor/SDFGenerator/`) that generates sub-pixel precision SDF textures using the 8SSEDT algorithm. Can process single images or pack multiple frames into an SDF sprite sheet. Own asmdef: `SDFGenerator`.
 
 ### Key Design Decisions
 
@@ -67,6 +71,6 @@ GPUSpineAnimator.Update()  — independent per-object, drives shader via Materia
 - **Zero-allocation runtime**: All arrays pre-allocated at init. Free stack avoids GC pressure.
 - **Collision pair caching**: Open-address hash table (`ulong key = sorted entity pair`) tracks previous vs current frame for Enter/Stay/Exit generation.
 - **Time-slicing**: `CollisionConfig` defines per-layer-pair check intervals (e.g., particle-particle every 3 frames) to reduce work.
-- **No main assembly definition**: Game code compiles to default Assembly-CSharp. Only tests and editor tools have `.asmdef` files (EditModeTests, ParticleToSpriteSheet, SpineGPUAnimation — all editor-only).
+- **No main assembly definition**: Game code compiles to default Assembly-CSharp. Only tests and editor tools have `.asmdef` files (EditModeTests, ParticleToSpriteSheet, SpineGPUAnimation, SDFGenerator — all editor-only).
 - **Bone texture encoding**: Each bone uses 2 pixels per frame (2D affine matrix as RGBA). Animation texture width = boneCount * 2, height = total frames across all clips.
 - **CPU bone reads**: `GPUSpineAnimator.GetBoneMatrix()` reads `_AnimTex` on CPU for runtime bone attachment — texture must be marked as readable.
