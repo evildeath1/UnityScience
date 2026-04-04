@@ -103,11 +103,6 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
 
     public static class EditorTimeHelper
     {
-        public static double Time =>
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.timeSinceStartup;
-#else
-            0.0;
-#endif
+        public static double Time => UnityEditor.EditorApplication.timeSinceStartup;
     }
 }

@@ -143,9 +143,7 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
             ResetSimulation();
 
             var frames = new List<Texture2D>(_totalFrames);
-            frames.Add(ReadCurrentFrame());
-
-            for (int i = 1; i < _totalFrames; i++)
+            for (int i = 0; i < _totalFrames; i++)
             {
                 StepAndRender();
                 frames.Add(ReadCurrentFrame());
