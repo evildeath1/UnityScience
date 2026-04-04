@@ -32,4 +32,4 @@ float3 SpineGPUAnimate(float3 posOS, float4 bw0, float4 bw1)
     return posA;
 }
 
-#endif
+#endif // SPINE_GPU_ANIM_INPUT_INCLUDED

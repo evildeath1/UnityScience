@@ -9,6 +9,10 @@ SAMPLER(sampler_AnimTex);
 float4 _AnimTex_TexelSize; // (1/w, 1/h, w, h)
 
 // Sample a single bone's 2D affine transform (relative to setup pose)
+// boneIndex: 0-based bone index (integer stored as float)
+// frameRow: row in texture (fractional for future interpolation)
+// rotScale: output (a, b, c, d) — 2x2 rotation/scale
+// translate: output (tx, ty) — translation
 void SampleBone(float boneIndex, float frameRow,
                 out float4 rotScale, out float2 translate)
 {
@@ -24,6 +28,9 @@ void SampleBone(float boneIndex, float frameRow,
 }
 
 // Apply 2D affine transform to a position
+// posOS: input position (setup-pose world space, stored in mesh)
+// rotScale: (a, b, c, d) from SampleBone
+// translate: (tx, ty) from SampleBone
 float3 ApplyBoneTransform(float3 posOS, float4 rotScale, float2 translate)
 {
     float3 result;
@@ -84,4 +91,4 @@ float3 SpineGPUSkin(float3 posOS, float4 bw0, float4 bw1, float frameRow)
     return skinned;
 }
 
-#endif
+#endif // SPINE_GPU_ANIMATION_INCLUDED

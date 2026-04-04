@@ -98,8 +98,8 @@ SAMPLER(sampler_AnimTex);
 float4 _AnimTex_TexelSize;
 
 UNITY_INSTANCING_BUFFER_START(SpineAnimProps)
-    UNITY_DEFINE_INSTANCED_PROP(float4, _AnimParams)   // (startFrame, frameCount, duration, time)
-    UNITY_DEFINE_INSTANCED_PROP(float4, _BlendParams)  // 融合目标
+    UNITY_DEFINE_INSTANCED_PROP(float4, _AnimParams)   // (startFrame, frameCount, normalizedTime, unused)
+    UNITY_DEFINE_INSTANCED_PROP(float4, _BlendParams)  // (startFrame, frameCount, normalizedTime, unused) 融合目标
     UNITY_DEFINE_INSTANCED_PROP(float,  _BlendWeight)  // 0=当前, 1=目标
 UNITY_INSTANCING_BUFFER_END(SpineAnimProps)
 ```

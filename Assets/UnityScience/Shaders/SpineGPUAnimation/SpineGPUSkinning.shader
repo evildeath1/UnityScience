@@ -34,8 +34,8 @@ Shader "UnityScience/SpineGPUSkinning"
             {
                 float4 positionOS   : POSITION;
                 float2 uv           : TEXCOORD0;
-                float4 boneWeights0 : TEXCOORD2;
-                float4 boneWeights1 : TEXCOORD3;
+                float4 boneWeights0 : TEXCOORD2; // UV2: boneIdx0, weight0, boneIdx1, weight1
+                float4 boneWeights1 : TEXCOORD3; // UV3: boneIdx2, weight2, boneIdx3, weight3
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
