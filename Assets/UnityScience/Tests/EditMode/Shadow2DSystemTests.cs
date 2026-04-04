@@ -48,31 +48,30 @@ public class Shadow2DSystemTests
     [Test]
     public void RectOccluder_OnlyBackfacingEdgesProduceShadow()
     {
-        // Rect at (10,0) from light at (0,0): edges are wound CW (TL->TR->BR->BL->TL).
-        // Only the left face (BL->TL) is backfacing: its right-perp normal (+x) points away
-        // from the light, giving Dot < 0. The other three edges have Dot >= 0 and are skipped.
+        // Rect at (10,0) from light at (0,0): CCW winding gives outward normals.
+        // Left edge faces light (front), other 3 edges face away (back) → 3 trapezoids.
         data.AddLight(new Vector2(0f, 0f), Color.white, 100f, 1f, 2f, 0f);
         data.AddOccluderRect(new Vector2(10f, 0f), new Vector2(2f, 2f));
 
         system.Update();
 
-        Assert.AreEqual(4, system.VertexCount);
-        Assert.AreEqual(6, system.IndexCount);
+        // 3 backfacing edges → 12 vertices, 18 indices
+        Assert.AreEqual(12, system.VertexCount);
+        Assert.AreEqual(18, system.IndexCount);
     }
 
     [Test]
-    public void LightInsideOccluder_AllEdgesProduceShadow()
+    public void LightInsideOccluder_AllEdgesBackface()
     {
-        // When the light is inside the occluder, all 4 edges of the rect have their right-perp
-        // normals pointing toward the light (Dot >= 0), so none are backfacing. The algorithm
-        // skips all edges producing no shadow geometry. This is consistent behavior.
+        // Light at center of rect: all outward normals point away from light → all 4 backfacing.
         data.AddLight(new Vector2(0f, 0f), Color.white, 100f, 1f, 2f, 0f);
         data.AddOccluderRect(new Vector2(0f, 0f), new Vector2(4f, 4f));
 
         system.Update();
 
-        Assert.AreEqual(0, system.VertexCount);
-        Assert.AreEqual(0, system.IndexCount);
+        // 4 backfacing edges → 16 vertices, 24 indices
+        Assert.AreEqual(16, system.VertexCount);
+        Assert.AreEqual(24, system.IndexCount);
     }
 
     [Test]

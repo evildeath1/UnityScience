@@ -125,10 +125,11 @@ public class Light2DData
         occluderEdgeCount[id] = 4;
         occluderActive[id] = true;
 
-        StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = tl, End = tr };
-        StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = tr, End = br };
-        StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = br, End = bl };
-        StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = bl, End = tl };
+        // CCW winding so right-perpendicular (y,-x) gives outward normals
+        StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = tl, End = bl };
+        StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = bl, End = br };
+        StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = br, End = tr };
+        StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = tr, End = tl };
         return id;
     }
 
