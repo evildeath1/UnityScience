@@ -60,7 +60,7 @@ public class GPUSpineAnimator : MonoBehaviour
         // New clip becomes current
         _currentClip = clip;
         _currentTime = 0f;
-        _currentLoop = true;
+        _currentLoop = clip.loop;
 
         _blendWeight = 1f;
         _fadeDuration = Mathf.Max(fadeDuration, 0.001f);
@@ -128,7 +128,7 @@ public class GPUSpineAnimator : MonoBehaviour
     /// </summary>
     public Matrix4x4 GetBoneMatrix(string boneName)
     {
-        if (animData == null) return Matrix4x4.identity;
+        if (animData == null || _renderer == null) return Matrix4x4.identity;
         int boneIdx = animData.GetBoneIndex(boneName);
         if (boneIdx < 0) return Matrix4x4.identity;
 
