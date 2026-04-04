@@ -7,6 +7,9 @@ public class GameManager : MonoBehaviour
     public CollisionConfig collisionConfig;
     public RenderConfig renderConfig;
 
+    [Header("光影（可选）")]
+    public Light2DManager light2DManager;
+
     [Header("世界设置")]
     public float worldWidth = 100f;
     public float worldHeight = 100f;
@@ -22,6 +25,7 @@ public class GameManager : MonoBehaviour
     // 公开访问，供游戏逻辑层使用
     public EntityManager EntityManager => entityManager;
     public CollisionSystem CollisionSystem => collisionSystem;
+    public Light2DManager Light2DManager => light2DManager;
 
     private void Awake()
     {
@@ -44,6 +48,10 @@ public class GameManager : MonoBehaviour
 
         // 3. 渲染
         spriteInstanceManager.Render();
+
+        // 4. 光影渲染（可选）
+        if (light2DManager != null)
+            light2DManager.UpdateAndRender();
 
         frameCount++;
     }
