@@ -117,7 +117,16 @@ public class Light2DManager : MonoBehaviour
 
         if (mainCamera == null) mainCamera = Camera.main;
         if (mainCamera != null)
-            lightRenderer.Render(mainCamera);
+            lightRenderer.RenderLights(mainCamera);
+    }
+
+    /// <summary>
+    /// 在渲染阶段将光照 RT 合成到屏幕（URP 兼容）
+    /// </summary>
+    private void OnRenderObject()
+    {
+        if (lightRenderer != null)
+            lightRenderer.Composite();
     }
 
     private void EnsureMaterials()

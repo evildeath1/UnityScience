@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74c54f870d55cc544ae5f638a60f8495, type: 3}
+  m_Name: RenderConfig
+  m_EditorClassIdentifier: 
+  spriteAtlas: {fileID: 2800000, guid: e9b39823a7d8ee5419649582de4ac9e3, type: 2}
+  spriteUVs:
+  - {x: 0, y: 0, z: 1, w: 1}
+  instanceMaterial: {fileID: 2100000, guid: f3f3fa5157294aa47987537f2f556032, type: 2}
+  maxInstancesPerBatch: 1023
+  sortingLayerCount: 4

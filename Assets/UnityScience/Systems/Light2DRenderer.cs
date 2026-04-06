@@ -41,7 +41,10 @@ public class Light2DRenderer
         EnsureRT();
     }
 
-    public void Render(Camera camera)
+    /// <summary>
+    /// 渲染光照和阴影到 lightRT（可在 Update 中调用）
+    /// </summary>
+    public void RenderLights(Camera camera)
     {
         EnsureRT();
 
@@ -115,10 +118,19 @@ public class Light2DRenderer
             }
         }
 
-        // Step 5: Composite onto screen
         RenderTexture.active = prev;
-        compositeMaterial.SetTexture(LightRTId, lightRT);
+        needsComposite = true;
+    }
 
+    /// <summary>
+    /// 将 lightRT 合成到屏幕（必须在渲染回调中调用，如 OnRenderObject）
+    /// </summary>
+    public void Composite()
+    {
+        if (!needsComposite || lightRT == null) return;
+        needsComposite = false;
+
+        compositeMaterial.SetTexture(LightRTId, lightRT);
         GL.PushMatrix();
         GL.LoadOrtho();
         compositeMaterial.SetPass(0);
@@ -129,6 +141,17 @@ public class Light2DRenderer
         GL.TexCoord2(0, 1); GL.Vertex3(0, 1, 0);
         GL.End();
         GL.PopMatrix();
+    }
+
+    private bool needsComposite;
+
+    /// <summary>
+    /// 兼容旧接口：渲染 + 合成一步完成（仅适用于非 URP 管线）
+    /// </summary>
+    public void Render(Camera camera)
+    {
+        RenderLights(camera);
+        Composite();
     }
 
     public void Dispose()

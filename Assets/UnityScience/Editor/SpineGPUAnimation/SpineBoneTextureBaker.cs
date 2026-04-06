@@ -123,7 +123,7 @@ namespace UnityScience.Editor.SpineGPUAnimation
                         : 0f;
 
                     skeleton.SetToSetupPose();
-                    anim.Apply(skeleton, 0, time, false, null);
+                    anim.Apply(skeleton, 0, time, false, null, 1f, MixBlend.Setup, MixDirection.In);
                     skeleton.UpdateWorldTransform();
 
                     int row = clipInfo.startFrame + f;

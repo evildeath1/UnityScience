@@ -1,88 +1,124 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+本文件为 Claude Code (claude.ai/code) 在此仓库中工作时提供指引。
 
-## Project Overview
+## 项目概述
 
-UnityScience is a high-performance entity simulation framework for Unity (2022 LTS, URP 14.0.8). It manages 10,000+ entities using ECS-style Structure-of-Arrays data layout, spatial partitioning, and GPU instancing. Also includes a GPU-based Spine animation pipeline for baking skeletal animations into textures for shader-driven skinning.
+UnityScience 是基于 Unity 2022.3.10f1 LTS (URP 14.0.8) 的高性能实体模拟框架。使用 ECS 风格的 Structure-of-Arrays 数据布局、空间分区和 GPU Instancing，管理 10,000+ 实体。同时包含 GPU Spine 动画管线，将骨骼动画烘焙为纹理供 Shader 驱动蒙皮。
 
-## Running Tests
+## 代码约定
+
+- **中文注释**：所有代码注释、`[Header]`、`[Tooltip]`、`Debug.Log` 均使用中文，新代码也应遵循。
+- **碰撞体类型编码**：`0` = Circle（半径存于 `ColliderSizes.x`），`1` = AABB（半尺寸存于 `ColliderSizes`）。
+- **图层约定**：`0`=玩家, `1`=敌人, `2`=玩家子弹, `3`=敌人子弹（最多 8 层，由 `LayerMasks` byte 数组索引）。
+- **实体数据访问**：直接 SoA 数组下标访问 — `em.Positions[idx]`、`em.Velocities[idx]` 等。`Spawn()` 返回索引，池耗尽返回 `-1`。
+- **系统初始化方式**：纯 C# 系统（EntityManager、MovementSystem、CollisionSystem、SpriteInstanceManager）在 `GameManager.Awake()` 中创建；MonoBehaviour 系统（Light2DManager、GPUSpineAnimator、SDFFrameAnimator）通过 Inspector 挂载。
+
+## 编译验证
+
+修改或新增 C# 代码后，必须运行 MSBuild 验证编译通过，再视为任务完成：
 
 ```bash
-# Run all EditMode tests
+"/c/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/MSBuild.exe" UnityScience.sln -t:Build -verbosity:quiet 2>&1 | grep -iE "error CS|个错误"
+```
+
+预期输出：`0 个错误`。若出现 `error CS` 行，先修复再继续。
+
+## 运行测试
+
+```bash
+# 运行全部 EditMode 测试
 unity -runTests -testPlatform EditMode -projectPath . -testResults results.xml
 
-# Run a single test suite
+# 运行单个测试套件
 unity -runTests -testPlatform EditMode -projectPath . -testFilter EntityManagerTests
 
-# Run a single test
+# 运行单个测试
 unity -runTests -testPlatform EditMode -projectPath . -testFilter "Tick_LoopingClip_Wraps"
 ```
 
-Tests are in `Assets/UnityScience/Tests/EditMode/` (assembly: EditModeTests, editor-only).
-12 test suites, 60+ tests: EntityManager, UniformGrid, CollisionSystem, MovementSystem, GPUAnimationData, GPUSpineAnimator, SDFGenerator, SDFFrameData, SDFFrameAnimator, Light2DData, Shadow2DSystem, Shadow2DAdapter.
-Tests use NUnit, instantiate systems/ScriptableObjects directly (no MonoBehaviour dependency for most; GPUSpineAnimator tests use `AddComponent` on temp GameObjects).
+测试位于 `Assets/UnityScience/Tests/EditMode/`（程序集：EditModeTests，仅编辑器）。
+12 个测试套件，60+ 个测试：EntityManager、UniformGrid、CollisionSystem、MovementSystem、GPUAnimationData、GPUSpineAnimator、SDFGenerator、SDFFrameData、SDFFrameAnimator、Light2DData、Shadow2DSystem、Shadow2DAdapter。
+测试使用 NUnit，直接实例化系统/ScriptableObject（大部分无需 MonoBehaviour；GPUSpineAnimator 测试通过 `AddComponent` 挂载到临时 GameObject）。
 
-## Architecture
+## 架构
 
-### Update Pipeline (per frame, sequential)
+### 更新管线（每帧，顺序执行）
 
 ```
 GameManager.Update()
   1. MovementSystem.Update(dt)       — position += velocity * dt
-  2. CollisionSystem.Update(frame)   — broad-phase grid -> narrow-phase -> events
-  3. SpriteInstanceManager.Render()  — GPU instanced batch rendering
-  4. Light2DManager.UpdateAndRender() — optional 2D light + shadow
+  2. CollisionSystem.Update(frame)   — 宽相位网格 -> 窄相位 -> 碰撞事件
+  3. SpriteInstanceManager.Render()  — GPU Instancing 批量渲染
+  4. Light2DManager.UpdateAndRender() — 可选 2D 光影
 
 Light2DManager.UpdateAndRender()
-  1. Shadow2DAdapter.Sync()          — convert ECS entities to edges
-  2. Shadow2DSystem.Update()         — generate shadow geometry
-  3. Light2DRenderer.Render()        — light RT accumulation + composite
+  1. Shadow2DAdapter.Sync()          — 将 ECS 实体转换为遮挡边
+  2. Shadow2DSystem.Update()         — 生成阴影几何体
+  3. Light2DRenderer.Render()        — 光照 RT 累积 + 合成
 
-GPUSpineAnimator.Update()  — independent per-object, drives shader via MaterialPropertyBlock
+GPUSpineAnimator.Update()  — 每对象独立运行，通过 MaterialPropertyBlock 驱动 Shader
 ```
 
-### Core Data (Assets/UnityScience/Core/)
+### 核心数据 (Assets/UnityScience/Core/)
 
-- **EntityManager** — SoA storage for all entity data (positions, velocities, rotations, scales, colliders, layers, sprites, colors, alive flags, tags). Object pool with free stack for O(1) spawn/despawn, pre-allocated to `EntityConfig.maxEntityCount` (default 20,000).
-- **EntityConfig / RenderConfig / CollisionConfig / Light2DConfig** — ScriptableObjects holding all tunable parameters. No hardcoded constants.
-- **GPUAnimationData** — ScriptableObject storing baked animation clip info, bone names, setup-pose matrices. Created by the Spine GPU Animation Baker.
-- **SDFFrameData** — ScriptableObject storing frame animation metadata (frame count, FPS, per-frame UVs, SDF max distance). Created by ParticleToSpriteSheet export or manually.
+- **EntityManager** — SoA 存储全部实体数据（位置、速度、旋转、缩放、碰撞体、图层、精灵、颜色、存活标记、标签）。对象池 + 空闲栈实现 O(1) 生成/回收，预分配至 `EntityConfig.maxEntityCount`（默认 20,000）。
+- **EntityConfig / RenderConfig / CollisionConfig / Light2DConfig** — ScriptableObject 存储所有可调参数，无硬编码常量。
+- **GPUAnimationData** — ScriptableObject 存储烘焙动画片段信息、骨骼名称、Setup Pose 矩阵。由 Spine GPU Animation Baker 创建。
+- **SDFFrameData** — ScriptableObject 存储帧动画元数据（帧数、FPS、逐帧 UV、SDF 最大距离）。由 ParticleToSpriteSheet 导出或手动创建。
 
-### Systems (Assets/UnityScience/Systems/)
+### 系统 (Assets/UnityScience/Systems/)
 
-- **MovementSystem** — Simple Euler integration, skips dead entities.
-- **CollisionSystem** — Broad-phase via UniformGrid, narrow-phase (Circle-Circle, AABB-AABB, Circle-AABB). Collision events (Enter/Stay/Exit) via open-address hash table keyed by packed entity pair. Supports per-layer-pair time-slicing (frequency throttling) and 8x8 layer collision matrix.
-- **UniformGrid** — Fixed-size cell spatial partitioning. Cell size must be >= 2x max collider radius. Clamps out-of-range entities to world bounds.
-- **SpriteInstanceManager** — Batches up to 1023 entities per `Graphics.DrawMeshInstanced()` call using MaterialPropertyBlock for UV/color data.
-- **GPUSpineAnimator** — Per-instance MonoBehaviour that drives GPU-skinned Spine animations. Supports `Play()` and `CrossFade()` with blend weights. Passes `_AnimParams`/`_BlendParams`/`_BlendWeight` to shader via MaterialPropertyBlock. CPU-side `GetBoneMatrix()` reads the animation texture for bone attachment.
-- **GPUBoneAttachment** — Mounts a Transform to a named bone from GPUSpineAnimator, with local offset support.
-- **SDFFrameAnimator** — Per-instance MonoBehaviour that drives SDF frame blend animations. Supports `Play()`, `Stop()`, `Pause()`, `SetNormalizedTime()`. Passes frame UV and interpolation data to shader via MaterialPropertyBlock.
-- **Light2DManager** — Entry point MonoBehaviour for the 2D point light + shadow system. Public API for adding/removing lights and occluders (edges, rects). Optional ECS attachment via `AttachToEntitySystem()`.
-- **Light2DData** — SoA arrays for lights and occluders with free-stack ID management.
-- **Shadow2DSystem** — CPU shadow geometry generation. Backface-tests occluder edges per light, extrudes shadow trapezoids, optional penumbra triangles for soft shadows. Pre-allocated zero-GC buffers.
-- **Shadow2DAdapter** — Reads EntityManager SoA arrays (ShadowCasterFlags, ColliderTypes, ColliderSizes) and converts to OccluderEdge list, merged with static edges.
-- **Light2DRenderer** — Manages Light RenderTexture. Per-light: additive light quad + reverse-subtract shadow mesh. Optional Kawase blur. Final multiply composite onto scene.
+- **MovementSystem** — 简单欧拉积分，跳过已死亡实体。
+- **CollisionSystem** — 宽相位使用 UniformGrid，窄相位支持 Circle-Circle、AABB-AABB、Circle-AABB。碰撞事件（Enter/Stay/Exit）通过开放寻址哈希表（key = 排序后的实体对）实现。支持逐图层对时间切片（频率节流）和 8x8 图层碰撞矩阵。
+- **UniformGrid** — 固定大小的网格空间分区。网格大小须 >= 2 倍最大碰撞体半径。超范围实体被钳制到世界边界。
+- **SpriteInstanceManager** — 每次 `Graphics.DrawMeshInstanced()` 调用最多批处理 1023 个实体，通过 MaterialPropertyBlock 传递 UV/颜色数据。
+- **GPUSpineAnimator** — 逐实例 MonoBehaviour，驱动 GPU 蒙皮 Spine 动画。支持 `Play()` 和 `CrossFade()` 混合。通过 MaterialPropertyBlock 传递 `_AnimParams`/`_BlendParams`/`_BlendWeight` 给 Shader。CPU 端 `GetBoneMatrix()` 读取动画纹理用于骨骼挂载。
+- **GPUBoneAttachment** — 将 Transform 挂载到 GPUSpineAnimator 的指定骨骼上，支持局部偏移。
+- **SDFFrameAnimator** — 逐实例 MonoBehaviour，驱动 SDF 帧混合动画。支持 `Play()`、`Stop()`、`Pause()`、`SetNormalizedTime()`。通过 MaterialPropertyBlock 传递帧 UV 和插值数据给 Shader。
+- **Light2DManager** — 2D 点光源 + 阴影系统的入口 MonoBehaviour。提供添加/移除光源和遮挡物（边、矩形）的公开 API。可通过 `AttachToEntitySystem()` 与 ECS 关联。
+- **Light2DData** — 光源和遮挡物的 SoA 数组，空闲栈 ID 管理。
+- **Shadow2DSystem** — CPU 阴影几何体生成。对每个光源做遮挡边背面测试、拉伸阴影梯形、可选半影三角形实现软阴影。预分配零 GC 缓冲区。
+- **Shadow2DAdapter** — 读取 EntityManager 的 SoA 数组（ShadowCasterFlags、ColliderTypes、ColliderSizes），转换为 OccluderEdge 列表，与静态边合并。
+- **Light2DRenderer** — 管理光照 RenderTexture。每个光源：叠加光照四边形 + 反减阴影网格。可选 Kawase 模糊。最终乘法合成到场景。
 
-### Shaders (Assets/UnityScience/Shaders/)
+### Shader (Assets/UnityScience/Shaders/)
 
-- **SpriteInstancing.shader** — Sprite atlas GPU instancing for the entity system.
-- **SpineGPUSkinning.shader** — URP transparent shader that samples `_AnimTex` bone texture in the vertex stage, supporting animation blending.
-- **SDFFrameBlend** — Modular HLSL shader library (`Assets/UnityScience/Shaders/SDFFrameBlend/`) for SDF-based frame interpolation. `SDFFrameBlendInput.hlsl` declares per-instance properties, `SDFFrameBlend.hlsl` provides reusable blend functions. `SDFFrameBlend.shader` is a complete URP reference implementation. Can be included in any custom shader.
-- **Light2D** — Modular shader library (`Assets/UnityScience/Shaders/Light2D/`) for 2D lighting. `Light2DInput.hlsl` (shared attenuation), `Light2D.shader` (additive light), `Light2DShadow.shader` (reverse subtract shadow), `Light2DComposite.shader` (multiply composite), `Light2DBlur.shader` (Kawase blur). All WebGL compatible, no Compute/MRT.
+- **SpriteInstancing.shader** — 实体系统的精灵图集 GPU Instancing。
+- **SpineGPUSkinning.shader** — URP 透明 Shader，在顶点阶段采样 `_AnimTex` 骨骼纹理，支持动画混合。
+- **SDFFrameBlend** — 模块化 HLSL Shader 库（`Assets/UnityScience/Shaders/SDFFrameBlend/`），用于 SDF 帧插值。`SDFFrameBlendInput.hlsl` 声明逐实例属性，`SDFFrameBlend.hlsl` 提供可复用混合函数，`SDFFrameBlend.shader` 是完整的 URP 参考实现，可被任意自定义 Shader 包含。
+- **Light2D** — 模块化 Shader 库（`Assets/UnityScience/Shaders/Light2D/`），用于 2D 光照。`Light2DInput.hlsl`（共享衰减）、`Light2D.shader`（叠加光照）、`Light2DShadow.shader`（反减阴影）、`Light2DComposite.shader`（乘法合成）、`Light2DBlur.shader`（Kawase 模糊）。全部兼容 WebGL，无需 Compute/MRT。
 
-### Editor Tools (Assets/UnityScience/Editor/)
+### 编辑器工具 (Assets/UnityScience/Editor/)
 
-- **ParticleToSpriteSheet** — EditorWindow (`Tools > UnityScience > Particle To Sprite Sheet`) that captures ParticleSystem frames into sprite sheets or individual PNGs with real-time preview. Own asmdef: `ParticleToSpriteSheet`.
-- **SpineGPUAnimationBaker** — EditorWindow (`Tools > UnityScience > Spine GPU Animation Baker`) that bakes Spine skeleton animations into a bone texture + mesh + GPUAnimationData + material. Depends on `spine-unity`. Own asmdef: `SpineGPUAnimation`.
-- **SDFGenerator** — Static utility class (`Assets/UnityScience/Editor/SDFGenerator/`) that generates sub-pixel precision SDF textures using the 8SSEDT algorithm. Can process single images or pack multiple frames into an SDF sprite sheet. Own asmdef: `SDFGenerator`.
+- **ParticleToSpriteSheet** — EditorWindow（`Tools > UnityScience > Particle To Sprite Sheet`），捕获粒子系统帧为精灵图集或单独 PNG，支持实时预览。独立 asmdef：`ParticleToSpriteSheet`。
+- **SpineGPUAnimationBaker** — EditorWindow（`Tools > UnityScience > Spine GPU Animation Baker`），将 Spine 骨骼动画烘焙为骨骼纹理 + 网格 + GPUAnimationData + 材质。依赖 `spine-unity`。编译入 Assembly-CSharp-Editor（无独立 asmdef，需访问 Assembly-CSharp 中的 GPUAnimationData）。
+- **SDFGenerator** — 静态工具类（`Assets/UnityScience/Editor/SDFGenerator/`），使用 8SSEDT 算法生成亚像素精度 SDF 纹理。可处理单张图片或打包多帧为 SDF 精灵图集。独立 asmdef：`SDFGenerator`。
 
-### Key Design Decisions
+### 关键设计决策
 
-- **SoA over AoS**: Entity data stored in parallel arrays by field, not per-entity structs, for cache-friendly system iteration.
-- **Zero-allocation runtime**: All arrays pre-allocated at init. Free stack avoids GC pressure.
-- **Collision pair caching**: Open-address hash table (`ulong key = sorted entity pair`) tracks previous vs current frame for Enter/Stay/Exit generation.
-- **Time-slicing**: `CollisionConfig` defines per-layer-pair check intervals (e.g., particle-particle every 3 frames) to reduce work.
-- **No main assembly definition**: Game code compiles to default Assembly-CSharp. Only tests and editor tools have `.asmdef` files (EditModeTests, ParticleToSpriteSheet, SpineGPUAnimation, SDFGenerator — all editor-only).
-- **Bone texture encoding**: Each bone uses 2 pixels per frame (2D affine matrix as RGBA). Animation texture width = boneCount * 2, height = total frames across all clips.
-- **CPU bone reads**: `GPUSpineAnimator.GetBoneMatrix()` reads `_AnimTex` on CPU for runtime bone attachment — texture must be marked as readable.
+- **SoA 而非 AoS**：实体数据按字段存储在并行数组中，而非逐实体结构体，以获得缓存友好的系统迭代。
+- **运行时零分配**：所有数组在初始化时预分配。空闲栈避免 GC 压力。
+- **碰撞对缓存**：开放寻址哈希表（`ulong key = 排序后的实体对`）跟踪前帧与当前帧，用于生成 Enter/Stay/Exit 事件。
+- **时间切片**：`CollisionConfig` 定义逐图层对检测间隔（如粒子-粒子每 3 帧检测一次）以降低开销。
+- **无主程序集定义**：游戏代码编译进默认 Assembly-CSharp。仅测试和编辑器工具有 `.asmdef` 文件（EditModeTests、ParticleToSpriteSheet、SDFGenerator — 均为仅编辑器）。
+- **骨骼纹理编码**：每根骨骼每帧占 2 像素（2D 仿射矩阵存为 RGBA）。动画纹理宽度 = boneCount * 2，高度 = 所有片段的总帧数。
+- **CPU 骨骼读取**：`GPUSpineAnimator.GetBoneMatrix()` 在 CPU 端读取 `_AnimTex` 用于运行时骨骼挂载 — 纹理必须标记为可读。
+
+### 程序集定义
+
+运行时游戏代码（Core/、Systems/、GameManager、DemoSpawner）**无 asmdef** — 编译进默认 Assembly-CSharp。仅编辑器工具和测试有独立程序集：
+
+| 程序集 | 路径 | 依赖 |
+|--------|------|------|
+| `SDFGenerator` | `Editor/SDFGenerator/` | — |
+| `ParticleToSpriteSheet` | `Editor/ParticleToSpriteSheet/` | `SDFGenerator` |
+| `spine-unity` | `Assets/Spine/Runtime/` | — |
+| `spine-unity-editor` | `Assets/Spine/Editor/` | `spine-unity` |
+| `EditModeTests` | `Tests/EditMode/` | （仅编辑器） |
+
+### 文档
+
+- `docs/light2d-usage.md` — Light2D 阴影系统使用手册（独立模式和 ECS 集成模式）
+- `Assets/UnityScience/Editor/ParticleToSpriteSheet/README.md` — 粒子捕获工具手册
+- `Assets/UnityScience/Editor/SpineGPUAnimation/README.md` — Spine GPU 动画烘焙工具手册

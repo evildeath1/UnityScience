@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
-using UnityScience.Editor.SDFGenerator;
+using SDFGen = UnityScience.Editor.SDFGenerator.SDFGenerator;
 
 namespace UnityScience.Editor.ParticleToSpriteSheet
 {
@@ -90,7 +90,7 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
 
             int cols = sheetColumns > 0 ? sheetColumns : Mathf.CeilToInt(Mathf.Sqrt(frames.Count));
 
-            Texture2D sdfSheet = SDFGenerator.PackSDFSheet(frames.ToArray(), cols, sdfMaxDistance);
+            Texture2D sdfSheet = SDFGen.PackSDFSheet(frames.ToArray(), cols, sdfMaxDistance);
             if (sdfSheet == null) return null;
 
             string dir = Path.Combine(outputDir, prefabName);
