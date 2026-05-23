@@ -34,7 +34,7 @@ public class OrcaLpTests
     {
         Span<OrcaLine> lines = stackalloc OrcaLine[2];
         // 半平面 1：x >= 0
-        lines[0] = new OrcaLine { Point = new Vector2(0f, 0f), Direction = new Vector2(0f, 1f) };
+        lines[0] = new OrcaLine { Point = new Vector2(0f, 0f), Direction = new Vector2(0f, -1f) };
         // 半平面 2：y >= 0
         lines[1] = new OrcaLine { Point = new Vector2(0f, 0f), Direction = new Vector2(1f, 0f) };
 
