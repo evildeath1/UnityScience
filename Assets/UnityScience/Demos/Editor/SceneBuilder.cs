@@ -337,4 +337,71 @@ public static class SceneBuilder
             }
         }
     }
+
+    // =========================================================
+    //  动态避障压力测试场景
+    // =========================================================
+    [MenuItem("Tools/UnityScience/Scene Builder/动态避障压力测试 (Dynamic Avoidance Stress)")]
+    public static void BuildDynamicAvoidanceStress()
+    {
+        var scene = CreateCleanScene("DynamicAvoidanceDemo");
+
+        // AvoidanceConfig
+        var avoidCfg = GetOrCreateAsset<AvoidanceConfig>(ConfigDir, "AvoidanceConfig");
+        avoidCfg.maxAgents = 1500;
+        EditorUtility.SetDirty(avoidCfg);
+
+        // 摄像机
+        var cam = CreateCamera(scene, 50f);
+
+        // 主控
+        var ctrlGo = new GameObject("DynamicAvoidanceDemoController");
+        SceneManager.MoveGameObjectToScene(ctrlGo, scene);
+        var ctrl = ctrlGo.AddComponent<DynamicAvoidanceDemoController>();
+        ctrl.Config = avoidCfg;
+        ctrl.MainCamera = cam;
+
+        // GameManager 宿主（复用 EntityFramework demo 模式：simple defaults）
+        var entityCfg    = GetOrCreateAsset<EntityConfig>(ConfigDir, "EntityConfig");
+        var collisionCfg = GetOrCreateAsset<CollisionConfig>(ConfigDir, "CollisionConfig");
+        var renderCfg    = GetOrCreateAsset<RenderConfig>(ConfigDir, "RenderConfig");
+        var gmGo = new GameObject("GameManager");
+        SceneManager.MoveGameObjectToScene(gmGo, scene);
+        var gm = gmGo.AddComponent<GameManager>();
+        gm.entityConfig    = entityCfg;
+        gm.collisionConfig = collisionCfg;
+        gm.renderConfig    = renderCfg;
+        gm.worldWidth      = 100f;
+        gm.worldHeight     = 100f;
+
+        // Adapter：EntityAgentAdapter
+        var agentAdapter = gmGo.AddComponent<EntityAgentAdapter>();
+        agentAdapter.GameManager = gm;
+        agentAdapter.AgentLayer  = 1;
+        ctrl.AgentAdapter = agentAdapter;
+
+        // Adapter：TilemapObstacleAdapter（Tilemap 留空，由用户手动布）
+        var obsGo = new GameObject("TilemapObstacleAdapter");
+        SceneManager.MoveGameObjectToScene(obsGo, scene);
+        var obsAdapter = obsGo.AddComponent<TilemapObstacleAdapter>();
+        obsAdapter.CellsPerChunkValue = avoidCfg.cellsPerChunk;
+        obsAdapter.CellSizeValue      = avoidCfg.flowFieldCellSize;
+        ctrl.ObstacleAdapter = obsAdapter;
+
+        // Adapter：GoalDispatcher
+        var goalGo = new GameObject("GoalDispatcher");
+        SceneManager.MoveGameObjectToScene(goalGo, scene);
+        var goalSrc = goalGo.AddComponent<GoalDispatcher>();
+        ctrl.GoalSource = goalSrc;
+
+        // Debug
+        var dbgGo = new GameObject("DebugRenderer");
+        SceneManager.MoveGameObjectToScene(dbgGo, scene);
+        var dbg = dbgGo.AddComponent<DebugRenderer>();
+        ctrl.Debugger = dbg;
+
+        SaveAll(avoidCfg, entityCfg, collisionCfg, renderCfg);
+        FinishScene(scene, "DynamicAvoidanceDemo");
+        Debug.Log("DynamicAvoidanceDemo 场景已创建。手动步骤：1) 在 obsAdapter 上挂一个 Tilemap；2) 在 GoalDispatcher 上拖 1+ 目标 Transform；3) 用 DemoSpawner 模式 spawn 1500 个 layer=1 的实体。");
+    }
 }
