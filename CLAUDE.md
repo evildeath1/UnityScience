@@ -41,6 +41,8 @@ Features/<Name>/
 └── README.md                               # 自包含使用说明
 ```
 
+**例外**：`SDFGenerator` 与 `ParticleToSpriteSheet` 是纯 Editor 工具，没有 `Runtime/` 目录，也没有 Runtime asmdef，仅有 `Editor/` + `Tests/` + `README.md`。
+
 ## Feature 独立性硬规则（最重要）
 
 1. **任何 Runtime asmdef 的 `references` 字段必须为空**。Feature A 的 Runtime 程序集不允许引用 Feature B 的 Runtime 程序集。
@@ -53,11 +55,11 @@ Features/<Name>/
 
 ### 校验脚本
 
-```bash
-for f in Assets/UnityScience/Features/*/Runtime/*.asmdef; do
-  refs=$(python3 -c "import json,sys;print(json.load(open('$f'))['references'])")
-  [ "$refs" != "[]" ] && echo "FAIL: $f -> $refs"
-done
+```powershell
+Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
+  $refs = (Get-Content $_.FullName -Raw | ConvertFrom-Json).references
+  if ($refs.Count -gt 0) { Write-Host "FAIL: $($_.FullName) -> $($refs -join ',')" }
+}
 ```
 
 ## 各 Feature 概览
@@ -110,6 +112,12 @@ done
 - **图层约定**（EntityFramework）：`0` = 玩家，`1` = 敌人，`2` = 玩家子弹，`3` = 敌人子弹（最多 8 层，由 `LayerMasks` byte 索引）。
 - **实体数据访问**：直接 SoA 数组下标 — `em.Positions[idx]`、`em.Velocities[idx]` 等。`Spawn()` 返回索引，池耗尽返回 `-1`。
 - **运行时零分配**：Feature 内所有数组在初始化时预分配，不在帧循环中 `new`。
+
+## Git 提交规范
+
+- **一次提交 = 一个功能变更**：每次 `git commit` 只包含与单个功能/修复相关的代码，不要把多个无关变更混在一起提交。
+- **最小文件集**：只把与本次变更真正相关的文件加入暂存区，避免顺手 `git add .` / `git add -A` 把无关文件（其他 Feature、临时文件、未完成实验）一起带上。
+- 如果工作区累积了多个功能的改动，先分批 `git add <path>` 拆开提交。
 
 ## 编译验证
 
@@ -178,7 +186,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.SDFGenerator.Editor` | — |
 | `UnityScience.ParticleToSpriteSheet.Editor` | `UnityScience.SDFGenerator.Editor` |
 | `UnityScience.SpineGPUAnimation.Editor` | `UnityScience.SpineGPUAnimation`, `spine-unity`, `spine-unity-editor` |
-| `UnityScience.Demos.Editor` | `UnityScience.Demos` + 全部 Feature.Runtime |
+| `UnityScience.Demos.Editor` | `UnityScience.Demos` + 4 个含 Runtime 的 Feature（EntityFramework、Light2D、SpineGPUAnimation、SDFFrameBlend） |
 
 ### Tests（全部仅 Editor + TestAssemblies）
 
