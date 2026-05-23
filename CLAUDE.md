@@ -10,13 +10,14 @@ UnityScience 是基于 Unity 2022.3.10f1 LTS + URP 14.0.8 的 **功能合集仓�
 
 ```
 Assets/UnityScience/
-├── Features/                       # 6 个功能模块，每个独立
+├── Features/                       # 7 个功能模块，每个独立
 │   ├── EntityFramework/            # ECS 实体池 + 碰撞 + GPU 批渲染
 │   ├── Light2D/                    # 2D 点光源 + 软阴影
 │   ├── SpineGPUAnimation/          # Spine 骨骼烘焙 + GPU 蒙皮
 │   ├── SDFFrameBlend/              # SDF 帧混合 Shader + Animator
 │   ├── SDFGenerator/               # 8SSEDT SDF 生成工具（Editor）
-│   └── ParticleToSpriteSheet/      # 粒子帧捕获工具（Editor）
+│   ├── ParticleToSpriteSheet/      # 粒子帧捕获工具（Editor）
+│   └── DynamicAvoidance/           # 流场 + ORCA 动态避障
 ├── Demos/                          # 多 Feature 装配演示（唯一允许跨 Feature 的位置）
 │   ├── Runtime/                    # GameManager、DemoSpawner、Adapter 等装配脚本
 │   ├── Editor/                     # SceneBuilder 等编辑器装配工具
@@ -72,6 +73,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | **SDFFrameBlend** | `SDFFrameAnimator`, `SDFFrameData` | — | SDF 帧混合，挂在任意 MeshRenderer |
 | **SDFGenerator** | `SDFGenerator`（静态工具类） | — | 纯 Editor，8SSEDT 算法 |
 | **ParticleToSpriteSheet** | `ParticleToSpriteSheetWindow` | — | 纯 Editor，依赖 `SDFGenerator` |
+| **DynamicAvoidance** | `AvoidanceManager`, `OrcaSolver`, `FlowFieldBaker`, `FlowFieldCache` | `IAgentProvider`, `IObstacleProvider`, `IGoalSource` | 流场 + ORCA，2D 俯视，WebGL 1000-2000 agent |
 
 ## Demos 装配层
 
@@ -83,6 +85,9 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 - `EntityLight2DOccluderAdapter.cs` — 实现 `IOccluderProvider`，把 ECS 实体作为光遮挡数据源。
 - `EntitySDFFrameOverride.cs` — 实现 `ISpriteFrameOverride`，把 `SDFFrameData[]` 注册表作为批渲染的帧 UV 源。
 - `SceneInfoPrinter.cs` — 调试用，打印场景信息。
+- `EntityAgentAdapter.cs` — 实现 `IAgentProvider`，从 EntityManager SoA 读位置/速度，将 ORCA 输出速度写回。
+- `TilemapObstacleAdapter.cs` — 实现 `IObstacleProvider`，提供静态遮挡 cell mask。
+- `GoalDispatcher.cs` — 实现 `IGoalSource`，提供目标点映射。
 - `Editor/SceneBuilder.cs` — `Tools > UnityScience > Scene Builder` 一键生成各演示场景。
 
 ## 命名空间
@@ -102,6 +107,9 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 |---|---|---|---|
 | `IOccluderProvider` | `Features/Light2D/Runtime/Adapter/` | 为 Light2D 提供遮挡边数据 | `Demos/Runtime/EntityLight2DOccluderAdapter.cs` |
 | `ISpriteFrameOverride` | `Features/EntityFramework/Runtime/Rendering/` | 为 `SpriteInstanceManager` 提供逐帧 UV 覆盖 | `Demos/Runtime/EntitySDFFrameOverride.cs` |
+| `IAgentProvider` | `Features/DynamicAvoidance/Runtime/Adapter/` | 为避障系统提供 agent 数据 | `Demos/Runtime/EntityAgentAdapter.cs` |
+| `IObstacleProvider` | `Features/DynamicAvoidance/Runtime/Adapter/` | 提供静态遮挡 cell mask | `Demos/Runtime/TilemapObstacleAdapter.cs` |
+| `IGoalSource` | `Features/DynamicAvoidance/Runtime/Adapter/` | 提供目标点映射 | `Demos/Runtime/GoalDispatcher.cs` |
 
 新增 Feature 间协作 → 优先沿用这套"接口 + 装配层实现"模式。
 
@@ -177,6 +185,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.Light2D` | `Features/Light2D/Runtime/` |
 | `UnityScience.SpineGPUAnimation` | `Features/SpineGPUAnimation/Runtime/` |
 | `UnityScience.SDFFrameBlend` | `Features/SDFFrameBlend/Runtime/` |
+| `UnityScience.DynamicAvoidance` | `Features/DynamicAvoidance/Runtime/` |
 | `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
 ### Editor
@@ -187,6 +196,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.ParticleToSpriteSheet.Editor` | `UnityScience.SDFGenerator.Editor` |
 | `UnityScience.SpineGPUAnimation.Editor` | `UnityScience.SpineGPUAnimation`, `spine-unity`, `spine-unity-editor` |
 | `UnityScience.Demos.Editor` | `UnityScience.Demos` + 4 个含 Runtime 的 Feature（EntityFramework、Light2D、SpineGPUAnimation、SDFFrameBlend） |
+| `UnityScience.DynamicAvoidance.Editor` | `UnityScience.DynamicAvoidance` |
 
 ### Tests（全部仅 Editor + TestAssemblies）
 
