@@ -38,6 +38,9 @@ public class AvoidanceManagerPipelineTests
             mgr.SetAgentProvider(p);
             mgr.SetGoalSource(new EmptyGoalSource());
 
+            // 跑两帧：第 1 帧 agent 1 的 NewVel 还是 0，ORCA 只让 agent 0 减速；
+            // 第 2 帧 agent 0 拿到 agent 1 第 1 帧的非零 NewVel，才会产生 y 偏移。
+            mgr.Tick(1f / 60f, Vector2.zero);
             mgr.Tick(1f / 60f, Vector2.zero);
 
             Assert.That(Mathf.Abs(p.NewVel0.y), Is.GreaterThan(0.01f),
