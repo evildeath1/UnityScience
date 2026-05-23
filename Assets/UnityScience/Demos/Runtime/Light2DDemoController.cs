@@ -79,8 +79,22 @@ public class Light2DDemoController : MonoBehaviour
             lightManager.SetLightPosition(lightIds[i], pos);
         }
 
-        // 独立驱动 Light2DManager（不依赖 GameManager）
-        lightManager.UpdateAndRender();
+        // 仅在 standalone 模式下自己驱动 Light2DManager；
+        // 若已关联 GameManager，则由 GameManager.Update 统一驱动，避免同帧双重渲染（光照翻倍）。
+        if (gameManager == null)
+            lightManager.UpdateAndRender();
+    }
+
+    private void OnDestroy()
+    {
+        // 解除 adapter 对 EntityManager 事件的订阅，防止 controller 销毁后悬挂引用
+        if (entityOccluderAdapter != null)
+        {
+            if (lightManager != null)
+                lightManager.DetachOccluderProvider(entityOccluderAdapter);
+            entityOccluderAdapter.Dispose();
+            entityOccluderAdapter = null;
+        }
     }
 
     private static Vector2 AngleToPos(float angleDeg, float radius)

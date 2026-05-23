@@ -102,11 +102,14 @@ public class Light2DManager : MonoBehaviour
         if (provider == null || providers.Contains(provider)) return;
         providers.Add(provider);
 
-        // 若 provider 容量超过现有 buffer，扩容（保留已分配的静态边大小作下限）
+        // 若 provider 容量超过现有 buffer，扩容（保留已分配的静态边大小作下限）；
+        // shadowSystem 内部 vertices/indices/allEdges 也必须同步扩容，
+        // 否则下一帧 GenerateForLight 写入越界。
         int required = data.StaticEdges.Length;
         for (int i = 0; i < providers.Count; i++) required += providers[i].MaxEdges;
         if (required > mergedEdges.Length)
             mergedEdges = new OccluderEdge[required];
+        shadowSystem.EnsureCapacity(required);
     }
 
     public void DetachOccluderProvider(IOccluderProvider provider)
@@ -144,12 +147,15 @@ public class Light2DManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 在渲染阶段将光照 RT 合成到屏幕（URP 兼容）
+    /// 在渲染阶段将光照 RT 合成到屏幕（URP 兼容）。
+    /// OnRenderObject 在每个相机渲染当前 GameObject 时都会触发（包括 Scene View / Preview Camera），
+    /// 必须限定为 mainCamera 才合成，否则 Scene View 同帧多次乘法合成造成颜色异常。
     /// </summary>
     private void OnRenderObject()
     {
-        if (lightRenderer != null)
-            lightRenderer.Composite();
+        if (lightRenderer == null) return;
+        if (Camera.current != mainCamera) return;
+        lightRenderer.Composite();
     }
 
     private void EnsureMaterials()

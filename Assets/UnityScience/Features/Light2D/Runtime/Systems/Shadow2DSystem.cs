@@ -18,6 +18,8 @@ public class Shadow2DSystem
     private OccluderEdge[] allEdges;
     private int allEdgeCount;
 
+    private int capacityEdges;
+
     public Shadow2DSystem(Light2DData data, float shadowLength, int maxEdgesPerOccluder, int maxTotalEdges = 0)
     {
         this.data = data;
@@ -26,17 +28,32 @@ public class Shadow2DSystem
         // Buffer sized for single-light worst case (per-light generation)
         if (maxTotalEdges <= 0)
             maxTotalEdges = data.StaticEdges.Length;
-        int maxVerts = maxTotalEdges * 10;
-        int maxIdx = maxTotalEdges * 12;
-
-        vertices = new Vector3[maxVerts];
-        colors = new Color32[maxVerts];
-        indices = new int[maxIdx];
-
-        allEdges = new OccluderEdge[maxTotalEdges];
+        AllocateBuffers(maxTotalEdges);
 
         ShadowMesh = new Mesh();
         ShadowMesh.MarkDynamic();
+    }
+
+    private void AllocateBuffers(int maxTotalEdges)
+    {
+        capacityEdges = maxTotalEdges;
+        int maxVerts = maxTotalEdges * 10;
+        int maxIdx = maxTotalEdges * 12;
+        vertices = new Vector3[maxVerts];
+        colors = new Color32[maxVerts];
+        indices = new int[maxIdx];
+        allEdges = new OccluderEdge[maxTotalEdges];
+    }
+
+    /// <summary>
+    /// 扩容内部顶点/索引/边缓冲区到至少 maxTotalEdges 条边。
+    /// 当外部 provider 注入的边总数超出 Awake 时的预算时由 Light2DManager 调用。
+    /// 永不缩容。
+    /// </summary>
+    public void EnsureCapacity(int maxTotalEdges)
+    {
+        if (maxTotalEdges <= capacityEdges) return;
+        AllocateBuffers(maxTotalEdges);
     }
 
     public void SetMergedEdges(OccluderEdge[] edges, int count)

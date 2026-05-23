@@ -125,6 +125,9 @@ public class SpriteInstanceManager
         propertyBlock.SetVectorArray(UVOffsetScaleId, batchUVs);
         propertyBlock.SetVectorArray(ColorId, batchColors);
 
+        // _sdfMaterial 非空时既写入 SDF 帧 UV 属性、也作为实际绘制材质，
+        // 与 SetFrameOverride(provider, sdfMaterial, ...) 的 API 语义一致。
+        Material drawMaterial = material;
         if (_sdfMaterial != null)
         {
             propertyBlock.SetVectorArray(FrameA_UVId, batchFrameAUVs);
@@ -132,10 +135,11 @@ public class SpriteInstanceManager
             propertyBlock.SetFloatArray(FrameLerpId, batchFrameLerps);
             propertyBlock.SetFloat(SDFThresholdId, _sdfThreshold);
             propertyBlock.SetFloat(SDFSoftnessId, _sdfSoftness);
+            drawMaterial = _sdfMaterial;
         }
 
         Graphics.DrawMeshInstanced(
-            quadMesh, 0, material, batchMatrices, count, propertyBlock);
+            quadMesh, 0, drawMaterial, batchMatrices, count, propertyBlock);
     }
 
     private static Mesh CreateQuadMesh()

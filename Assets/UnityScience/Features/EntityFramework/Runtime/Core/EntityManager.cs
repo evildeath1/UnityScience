@@ -30,6 +30,11 @@ public class EntityManager
     private int[] activeIndices;
     private int activeIndicesCount;
 
+    // 生命周期事件：让外部 adapter（如 Light2D 阴影、SDF 帧动画）能在槽位复用时清理自己的并行数组，
+    // 不污染 EntityManager 数据结构。回调在 Spawn/Despawn 写完内部状态后触发。
+    public event System.Action<int> EntitySpawned;
+    public event System.Action<int> EntityDespawned;
+
     public EntityManager(int capacity, int maxEvents)
     {
         Capacity = capacity;
@@ -76,6 +81,7 @@ public class EntityManager
         AnimDataIds[idx] = 0;
         AnimEnabled[idx] = false;
         ActiveCount++;
+        EntitySpawned?.Invoke(idx);
         return idx;
     }
 
@@ -86,6 +92,7 @@ public class EntityManager
         freeStack[freeTop] = index;
         freeTop++;
         ActiveCount--;
+        EntityDespawned?.Invoke(index);
     }
 
     public void RebuildActiveIndices()

@@ -4,7 +4,7 @@
 // 同时引用 EntityFramework（EntityManager）和 Light2D（IOccluderProvider/OccluderEdge/ShadowShapeType）。
 using UnityEngine;
 
-public class EntityLight2DOccluderAdapter : IOccluderProvider
+public class EntityLight2DOccluderAdapter : IOccluderProvider, System.IDisposable
 {
     private readonly EntityManager em;
     private readonly bool[] shadowCasterFlags;
@@ -23,10 +23,28 @@ public class EntityLight2DOccluderAdapter : IOccluderProvider
         this.shadowShapeTypes = new ShadowShapeType[em.Capacity];
         for (int i = 0; i < em.Capacity; i++)
             shadowShapeTypes[i] = ShadowShapeType.FromCollider;
+
+        // 订阅 EntityManager 的生命周期回调：槽位 Spawn / Despawn 时必须重置自维护的阴影状态，
+        // 否则 freeStack 复用旧槽位，新实体会继承旧实体的 ShadowCaster 标记，产生鬼影。
+        em.EntitySpawned += ResetSlot;
+        em.EntityDespawned += ResetSlot;
+    }
+
+    public void Dispose()
+    {
+        em.EntitySpawned -= ResetSlot;
+        em.EntityDespawned -= ResetSlot;
+    }
+
+    private void ResetSlot(int idx)
+    {
+        shadowCasterFlags[idx] = false;
+        shadowShapeTypes[idx] = ShadowShapeType.FromCollider;
     }
 
     /// <summary>
     /// 设置某实体是否参与阴影投射。Spawn 后默认不启用，需显式调用。
+    /// 槽位被 Despawn 后会自动复位，无需手动 reset。
     /// </summary>
     public void SetShadowCaster(int entityIdx, bool enabled, ShadowShapeType shape = ShadowShapeType.FromCollider)
     {
@@ -37,6 +55,9 @@ public class EntityLight2DOccluderAdapter : IOccluderProvider
     public int CollectEdges(OccluderEdge[] buffer, int writeOffset)
     {
         int written = 0;
+        // 由 adapter 自行重建活跃索引：EntityManager 是被动数据容器，
+        // 不依赖任何 system 在每帧驱动 RebuildActiveIndices——adapter 自包含。
+        em.RebuildActiveIndices();
         int activeCount;
         int[] activeIndices = em.GetActiveIndices(out activeCount);
         int bufferLen = buffer.Length;
