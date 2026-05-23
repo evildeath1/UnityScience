@@ -116,11 +116,54 @@ public sealed class AvoidanceManager
             neighborGrid.Insert(i, agents.Pos[i]);
         }
 
-        // Step 4-7 由 Task 14 完成
+        // —— Step 4: 烘焙预算 —— 处理 LRU 队列里 Ready=false 的条目
+        bakeSw.Restart();
+        if (obstacleProvider != null && goalSource != null && goalSource.GoalCount > 0)
+        {
+            ProcessBakeBudget(config.bakeBudgetMsPerFrame);
+        }
+        bakeSw.Stop();
+        stats.BakeMs = (float)bakeSw.Elapsed.TotalMilliseconds;
 
-        // —— Step 8: PushResults（暂时把 PrefVel 当 NewVel） ——
-        for (int i = 0; i < count; i++) agents.NewVel[i] = agents.PrefVel[i];
+        // —— Step 5: 流场采样 —— 写 PrefVel
+        if (goalSource != null && goalSource.GoalCount > 0)
+        {
+            float chunkSize = config.cellsPerChunk * config.flowFieldCellSize;
+            for (int i = 0; i < count; i++)
+            {
+                int goalId = agents.GoalId[i];
+                if (goalId < 0 || goalId >= goalSource.GoalCount)
+                {
+                    if (goalId != -1) stats.UnknownGoals++;
+                    agents.PrefVel[i] = Vector2.zero;
+                    continue;
+                }
+                Vector2 pos = agents.Pos[i];
+                Vector2Int chunkCoord = new Vector2Int(
+                    Mathf.FloorToInt(pos.x / chunkSize),
+                    Mathf.FloorToInt(pos.y / chunkSize));
+                int goalVersion = goalSource.GetGoalVersion(goalId);
+                var grid = flowCache.TryGet(chunkCoord, goalId, goalVersion, frameCounter);
+                if (grid == null || !grid.Ready)
+                {
+                    // 入队烘焙；本帧拿不到 PrefVel
+                    EnqueueBake(chunkCoord, goalId, goalVersion);
+                    stats.LruThrash++;
+                    agents.PrefVel[i] = Vector2.zero;
+                    continue;
+                }
+                Vector2 dir = grid.Sample(pos);
+                agents.PrefVel[i] = dir.normalized * agents.MaxSpeed[i];
+            }
+        }
 
+        // —— Step 6 & 7: KNN 查询 + ORCA 求解 ——
+        orcaSw.Restart();
+        BuildNeighborsAndSolve(dt);
+        orcaSw.Stop();
+        stats.OrcaMs = (float)orcaSw.Elapsed.TotalMilliseconds;
+
+        // —— Step 8: PushResults ——
         if (count > 0)
         {
             var reader = new AgentResultReader(
@@ -132,5 +175,87 @@ public sealed class AvoidanceManager
 
         tickSw.Stop();
         stats.TickMs = (float)tickSw.Elapsed.TotalMilliseconds;
+    }
+
+    // ----- 烘焙队列：FIFO，按 (chunkCoord, goalId, goalVersion) 三元组 -----
+    private readonly System.Collections.Generic.Queue<(Vector2Int chunkCoord, int goalId, int goalVersion)> bakeQueue
+        = new System.Collections.Generic.Queue<(Vector2Int, int, int)>(16);
+
+    private void EnqueueBake(Vector2Int chunkCoord, int goalId, int goalVersion)
+    {
+        // 简单去重：仅当 cache 不在烘焙中再入队（cache 里若已有 Ready=false 槽则跳过）
+        if (flowCache.TryGet(chunkCoord, goalId, goalVersion, frameCounter) != null) return;
+        bakeQueue.Enqueue((chunkCoord, goalId, goalVersion));
+    }
+
+    private void ProcessBakeBudget(float budgetMs)
+    {
+        // 简化：每帧从队列取一个 chunk 烘焙；budgetMs 全部给它（baker 自己会截断）
+        if (bakeQueue.Count == 0) return;
+        if (baker.InProgress) { baker.ProcessBudgetMs(budgetMs); return; }
+
+        var item = bakeQueue.Dequeue();
+        var grid = flowCache.Acquire(item.chunkCoord, item.goalId, item.goalVersion, frameCounter);
+
+        if (!obstacleProvider.TryGetChunk(item.chunkCoord, obstacleMaskScratch))
+        {
+            // 全可走
+            for (int i = 0; i < obstacleMaskScratch.Length; i++) obstacleMaskScratch[i] = 0;
+            stats.MissingObstacleChunk++;
+        }
+
+        Vector2 goalWorld = goalSource.GetGoalPosition(item.goalId);
+        baker.StartBake(grid, obstacleMaskScratch, goalWorld);
+        baker.ProcessBudgetMs(budgetMs);
+    }
+
+    private void BuildNeighborsAndSolve(float dt)
+    {
+        int count = agents.Count;
+        if (count == 0) return;
+
+        for (int i = 0; i < count; i++)
+        {
+            byte tier = agents.LodTier[i];
+            if (tier == LodPolicy.Far)
+            {
+                agents.NewVel[i] = OrcaMath.ClampLength(agents.PrefVel[i], agents.MaxSpeed[i]);
+                continue;
+            }
+
+            // Mid 档时间切片：不在轮次的 agent 用上次 NewVel
+            if (tier == LodPolicy.Mid &&
+                (i % Mathf.Max(1, config.midTimeSliceFrames)) != (frameCounter % Mathf.Max(1, config.midTimeSliceFrames)))
+            {
+                // 保留上次 NewVel（不变）
+                continue;
+            }
+
+            int maxNeighbors = (tier == LodPolicy.Near) ? config.maxNeighborsNear : config.maxNeighborsMid;
+
+            int[] candidates = neighborGrid.QueryCircle(agents.Pos[i], config.agentNeighborRadius, out int candCount);
+            int nUsed = 0;
+            for (int k = 0; k < candCount && nUsed < maxNeighbors; k++)
+            {
+                int j = candidates[k];
+                if (j == i) continue;
+                float dx = agents.Pos[j].x - agents.Pos[i].x;
+                float dy = agents.Pos[j].y - agents.Pos[i].y;
+                float r = config.agentNeighborRadius;
+                if (dx * dx + dy * dy > r * r) continue;
+
+                neighborPosScratch[nUsed]    = agents.Pos[j];
+                neighborVelScratch[nUsed]    = agents.NewVel[j]; // 用 NewVel 保持 ORCA 互惠
+                neighborRadiusScratch[nUsed] = agents.Radius[j];
+                nUsed++;
+            }
+            stats.NeighborTotal += nUsed;
+
+            agents.NewVel[i] = orca.Solve(
+                agents.Pos[i], agents.PrefVel[i],
+                agents.Radius[i], agents.MaxSpeed[i],
+                neighborPosScratch, neighborVelScratch, neighborRadiusScratch, nUsed,
+                config.timeHorizonAgent, dt);
+        }
     }
 }
