@@ -13,15 +13,15 @@ public class OrcaSolverTests
         float   selfRadius = 0.5f;
         float   selfMaxSpeed = 1f;
 
-        // 邻居：在前方 5 米，向 -x 走过来
-        Vector2[] neighborPos = { new Vector2(5f, 0f) };
+        // 邻居：在前方 2 米，向 -x 走过来；timeHorizon=5s 让碰撞落在时域内
+        Vector2[] neighborPos = { new Vector2(2f, 0f) };
         Vector2[] neighborVel = { new Vector2(-1f, 0f) };
         float[]   neighborRadius = { 0.5f };
 
         Vector2 newVel = solver.Solve(
             selfPos, selfPrefVel, selfRadius, selfMaxSpeed,
             neighborPos, neighborVel, neighborRadius, neighborCount: 1,
-            timeHorizon: 1.5f,
+            timeHorizon: 5f,
             dt: 1f / 60f);
 
         // 期望：略偏离 x 轴（不是严格 (1,0)）
