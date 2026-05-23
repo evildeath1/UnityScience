@@ -5,7 +5,8 @@
         "UnityScience.EntityFramework",
         "UnityScience.Light2D",
         "UnityScience.SpineGPUAnimation",
-        "UnityScience.SDFFrameBlend"
+        "UnityScience.SDFFrameBlend",
+        "UnityScience.DynamicAvoidance"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
