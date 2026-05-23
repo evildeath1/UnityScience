@@ -77,4 +77,103 @@ internal static class OrcaLinearProgram
 
         return true;
     }
+
+    /// <summary>
+    /// LP2：在所有 lines 半平面交集内找离 optVelocity 最近的点；optVelocity 长度可大于 radius，会被截断到圆内。
+    /// 返回值：若全部半平面可行，返回 lines.Length；
+    ///   若某条 lines[k] 不可行（与前 k-1 条交不出可行解），返回 k 让调用方走 LP3。
+    /// </summary>
+    public static int LinearProgram2(
+        Span<OrcaLine> lines,
+        float          radius,
+        Vector2        optVelocity,
+        bool           directionOpt,
+        ref Vector2    result)
+    {
+        if (directionOpt)
+        {
+            // 优化目标是方向，长度先设为 maxSpeed
+            result = optVelocity * radius;
+        }
+        else if (optVelocity.sqrMagnitude > radius * radius)
+        {
+            // 截断到圆内
+            result = optVelocity.normalized * radius;
+        }
+        else
+        {
+            result = optVelocity;
+        }
+
+        int n = lines.Length;
+        for (int i = 0; i < n; i++)
+        {
+            OrcaLine cur = lines[i];
+            if (OrcaMath.Det(cur.Direction, cur.Point - result) > 0f)
+            {
+                // result 在 cur 半平面外，必须沿 cur 求解
+                Vector2 tempResult = result;
+                if (!LinearProgram1(lines, i, radius, optVelocity, directionOpt, ref result))
+                {
+                    result = tempResult;
+                    return i;
+                }
+            }
+        }
+
+        return n;
+    }
+
+    /// <summary>
+    /// LP3：当 LP2 失败时被调用。把违反量最小化（沿"最大违反方向"找点）。
+    /// projLines 是调用方提供的额外栈缓冲，长度 ≥ lines.Length。
+    /// </summary>
+    public static void LinearProgram3(
+        Span<OrcaLine> lines,
+        int            beginLine,
+        float          radius,
+        Span<OrcaLine> projLines,
+        ref Vector2    result)
+    {
+        float distance = 0f;
+        for (int i = beginLine; i < lines.Length; i++)
+        {
+            if (OrcaMath.Det(lines[i].Direction, lines[i].Point - result) > distance)
+            {
+                // 重新构造 projLines = 前 i 条相对 lines[i] 的"投影线"
+                int projCount = 0;
+                for (int j = 0; j < i; j++)
+                {
+                    float det = OrcaMath.Det(lines[i].Direction, lines[j].Direction);
+                    Vector2 p;
+                    if (Mathf.Abs(det) <= OrcaMath.EPSILON)
+                    {
+                        if (Vector2.Dot(lines[i].Direction, lines[j].Direction) > 0f) continue;
+                        p = 0.5f * (lines[i].Point + lines[j].Point);
+                    }
+                    else
+                    {
+                        float k = OrcaMath.Det(
+                            lines[j].Direction,
+                            lines[i].Point - lines[j].Point) / det;
+                        p = lines[i].Point + k * lines[i].Direction;
+                    }
+
+                    Vector2 dirDiff = (lines[j].Direction - lines[i].Direction).normalized;
+                    projLines[projCount] = new OrcaLine { Point = p, Direction = dirDiff };
+                    projCount++;
+                }
+
+                Vector2 tempResult = result;
+                // 沿 lines[i] 法线方向最大化
+                Vector2 newOpt = new Vector2(-lines[i].Direction.y, lines[i].Direction.x);
+                if (LinearProgram2(projLines.Slice(0, projCount), radius, newOpt, true, ref result) < projCount)
+                {
+                    // LP3 的 LP2 又失败，恢复
+                    result = tempResult;
+                }
+                distance = OrcaMath.Det(lines[i].Direction, lines[i].Point - result);
+            }
+        }
+    }
 }

@@ -28,4 +28,25 @@ public class OrcaLpTests
         Assert.That(result.x, Is.EqualTo(0f).Within(1e-4f));
         Assert.That(result.y, Is.EqualTo(0f).Within(1e-4f));
     }
+
+    [Test]
+    public void LP2_TwoLines_AllFeasible_PicksClosestPoint()
+    {
+        Span<OrcaLine> lines = stackalloc OrcaLine[2];
+        // 半平面 1：x >= 0
+        lines[0] = new OrcaLine { Point = new Vector2(0f, 0f), Direction = new Vector2(0f, 1f) };
+        // 半平面 2：y >= 0
+        lines[1] = new OrcaLine { Point = new Vector2(0f, 0f), Direction = new Vector2(1f, 0f) };
+
+        Vector2 result = Vector2.zero;
+        int failAt = OrcaLinearProgram.LinearProgram2(
+            lines, radius: 5f,
+            optVelocity: new Vector2(-1f, -1f), // 第三象限：双约束都违反
+            directionOpt: false,
+            result: ref result);
+
+        Assert.AreEqual(2, failAt, "LP2 应全部可行");
+        Assert.That(result.x, Is.EqualTo(0f).Within(1e-3f));
+        Assert.That(result.y, Is.EqualTo(0f).Within(1e-3f));
+    }
 }
