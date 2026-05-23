@@ -96,6 +96,153 @@ public static class SceneBuilder
 
         SaveAll(lightCfg);
         FinishScene(scene, "Light2DDemo");
+
+        // URP RendererFeature 是手动注册项，若缺失整个光照系统会静默不显示。
+        // 用 SerializedObject 扫描工程内所有 ScriptableRendererData 资产，未找到名为 Light2DRendererFeature
+        // 的 feature 时弹窗提示，避免新用户跑出黑屏却没有任何报错。
+        WarnIfLight2DRendererFeatureMissing();
+    }
+
+    private static void WarnIfLight2DRendererFeatureMissing()
+    {
+        bool found = false;
+        // ScriptableRendererData 的子类（UniversalRendererData / Renderer2DData）都序列化 m_RendererFeatures，
+        // 用类型 search 一次性覆盖所有 URP renderer 资产。
+        string[] guids = AssetDatabase.FindAssets("t:ScriptableRendererData");
+        foreach (var guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.ScriptableObject>(path);
+            if (asset == null) continue;
+            var so = new SerializedObject(asset);
+            var features = so.FindProperty("m_RendererFeatures");
+            if (features == null || !features.isArray) continue;
+            for (int i = 0; i < features.arraySize; i++)
+            {
+                var elem = features.GetArrayElementAtIndex(i);
+                if (elem == null || elem.objectReferenceValue == null) continue;
+                if (elem.objectReferenceValue.GetType().Name == "Light2DRendererFeature")
+                {
+                    found = true;
+                    break;
+                }
+            }
+            if (found) break;
+        }
+
+        if (!found)
+        {
+            EditorUtility.DisplayDialog(
+                "Light2D 需要 RendererFeature 注册",
+                "Light2DDemo 场景已创建，但当前项目的 URP RendererData 上未检测到 Light2DRendererFeature。\n\n" +
+                "由于 Composite 阶段挪到 URP RenderPass（AfterRenderingOpaques），缺失 Feature 时光照系统会静默不显示。\n\n" +
+                "请在 Project 中定位 UniversalRendererData / Renderer2DData 资产 → Inspector → Add Renderer Feature → Light2D Renderer Feature。",
+                "好的");
+            Debug.LogWarning("[SceneBuilder] Light2DDemo 缺少 Light2DRendererFeature 注册，光照不会显示。请在 URP RendererData 上 Add Renderer Feature。");
+        }
+    }
+
+    // =========================================================
+    //  2b. 一键在当前选中的 Light2DDemoController 下生成示例光源与遮挡
+    // =========================================================
+    [MenuItem("Tools/UnityScience/Light2D/Populate Demo Sources && Occluders")]
+    public static void PopulateLight2DDemo()
+    {
+        var sel = Selection.activeGameObject;
+        var ctrl = sel != null ? sel.GetComponent<Light2DDemoController>() : null;
+        if (ctrl == null)
+        {
+            EditorUtility.DisplayDialog("Populate Light2D Demo",
+                "请先在 Hierarchy 中选中带 Light2DDemoController 的 GameObject。", "OK");
+            return;
+        }
+
+        var manager = ctrl.lightManager != null ? ctrl.lightManager : Object.FindAnyObjectByType<Light2DManager>();
+        if (manager == null)
+        {
+            EditorUtility.DisplayDialog("Populate Light2D Demo",
+                "场景中找不到 Light2DManager。请先创建 Light2DManager（菜单 Tools > UnityScience > Scene Builder > 2 - Light2D 光影系统 可生成完整场景）或将其拖入 Light2DDemoController.lightManager 字段。",
+                "OK");
+            return;
+        }
+
+        // 幂等性检查：若已有同类子组件，让用户选择 替换 / 追加 / 取消
+        var existingSources = ctrl.GetComponentsInChildren<Light2DSource>(true);
+        var existingOccluders = ctrl.GetComponentsInChildren<Light2DRectOccluder>(true);
+        if (existingSources.Length > 0 || existingOccluders.Length > 0)
+        {
+            int choice = EditorUtility.DisplayDialogComplex("Populate Light2D Demo",
+                $"控制器下已有 {existingSources.Length} 个光源、{existingOccluders.Length} 个矩形遮挡。",
+                "替换（先删除再生成）", "取消", "追加（保留现有）");
+            if (choice == 1) return; // 取消
+            if (choice == 0) // 替换
+            {
+                foreach (var s in existingSources)
+                    if (s != null) Undo.DestroyObjectImmediate(s.gameObject);
+                foreach (var o in existingOccluders)
+                    if (o != null) Undo.DestroyObjectImmediate(o.gameObject);
+            }
+            // choice == 2 追加，什么都不做
+        }
+
+        // 4 个示例光源：不同颜色 / 半径 / 强度 / softness，部分启用轨道
+        var lights = new (string name, Color color, float radius, float intensity, float softness,
+                          bool useOrbit, float orbitR, float orbitSpeed, float initAngle, Vector2 staticPos)[]
+        {
+            ("Source_Red_Static",     Color.red,     25f, 1.5f, 0.5f, false, 0f, 0f,   0f,   new Vector2(-12f,  8f)),
+            ("Source_Cyan_Orbit",     Color.cyan,    30f, 1.8f, 0.3f, true,  18f, 25f,  0f,   Vector2.zero),
+            ("Source_Yellow_Orbit",   Color.yellow,  20f, 1.2f, 0.8f, true,  12f, -40f, 120f, Vector2.zero),
+            ("Source_Magenta_Static", Color.magenta, 35f, 1.0f, 1.2f, false, 0f, 0f,   0f,   new Vector2(14f, -10f)),
+        };
+
+        foreach (var l in lights)
+        {
+            var go = new GameObject(l.name);
+            Undo.RegisterCreatedObjectUndo(go, "Populate Light2D Demo");
+            go.transform.SetParent(ctrl.transform, false);
+            if (!l.useOrbit)
+                go.transform.position = new Vector3(l.staticPos.x, l.staticPos.y, 0f);
+
+            var src = go.AddComponent<Light2DSource>();
+            src.lightManager = manager;
+            src.color = l.color;
+            src.radius = l.radius;
+            src.intensity = l.intensity;
+            src.falloff = 2f;
+            src.softness = l.softness;
+            src.useOrbit = l.useOrbit;
+            src.orbitRadius = l.orbitR;
+            src.orbitSpeedDegPerSec = l.orbitSpeed;
+            src.initialAngleDeg = l.initAngle;
+        }
+
+        // 8 个矩形遮挡：位置与尺寸多样
+        var occluders = new (string name, Vector2 pos, Vector2 size)[]
+        {
+            ("Occluder_Long_H",  new Vector2( -8f,   4f), new Vector2(6f, 1f)),
+            ("Occluder_Long_V",  new Vector2(  8f,   2f), new Vector2(1f, 6f)),
+            ("Occluder_Square",  new Vector2(  0f,  -6f), new Vector2(3f, 3f)),
+            ("Occluder_Wide",    new Vector2(-12f, -10f), new Vector2(8f, 2f)),
+            ("Occluder_Tall",    new Vector2( 12f, -12f), new Vector2(2f, 8f)),
+            ("Occluder_Small1",  new Vector2( -5f,  12f), new Vector2(2f, 2f)),
+            ("Occluder_Small2",  new Vector2(  5f,  14f), new Vector2(2f, 2f)),
+            ("Occluder_Mid",     new Vector2( -2f,  -2f), new Vector2(4f, 1.5f)),
+        };
+
+        foreach (var o in occluders)
+        {
+            var go = new GameObject(o.name);
+            Undo.RegisterCreatedObjectUndo(go, "Populate Light2D Demo");
+            go.transform.SetParent(ctrl.transform, false);
+            go.transform.position = new Vector3(o.pos.x, o.pos.y, 0f);
+
+            var occ = go.AddComponent<Light2DRectOccluder>();
+            occ.lightManager = manager;
+            occ.size = o.size;
+        }
+
+        EditorSceneManager.MarkSceneDirty(ctrl.gameObject.scene);
+        Debug.Log($"[SceneBuilder] 已在 {ctrl.name} 下生成 {lights.Length} 个光源与 {occluders.Length} 个矩形遮挡。");
     }
 
     // =========================================================

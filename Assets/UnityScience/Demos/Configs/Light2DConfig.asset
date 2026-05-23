@@ -15,8 +15,8 @@ MonoBehaviour:
   ambientColor: {r: 0.05, g: 0.05, b: 0.1, a: 1}
   maxLights: 32
   maxOccluders: 256
-  maxEdgesPerOccluder: 12
+  maxEdgesPerOccluder: 81
   shadowLength: 50
-  downscale: 1
+  downscale: 2
   blurQuality: 1
-  blurOffset: 1.5
+  blurOffset: 3

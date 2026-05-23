@@ -1,6 +1,7 @@
 // Assets/UnityScience/Systems/Light2DManager.cs
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public class Light2DManager : MonoBehaviour
 {
@@ -39,17 +40,53 @@ public class Light2DManager : MonoBehaviour
             lightMaterial, shadowMaterial, compositeMaterial, blurMaterial);
     }
 
+    private void OnEnable()
+    {
+        // 渲染合成时机改为 URP RendererFeature（AfterRenderingOpaques），
+        // RenderPass 通过 Light2DRegistry 找到所有活跃 Manager 并触发 Composite，
+        // 旧的 RenderPipelineManager.endCameraRendering 路径已废弃。
+        Light2DRegistry.Register(this);
+    }
+
+    private void OnDisable()
+    {
+        Light2DRegistry.Unregister(this);
+    }
+
     private void OnDestroy()
     {
         lightRenderer?.Dispose();
         shadowSystem?.Dispose();
+        // EnsureMaterials 创建的 4 个临时 Material 未显式释放会泄漏（每个 Manager Destroy 周期 4 个），
+        // 短生命周期场景（关卡切换实例化）累积明显。
+        DestroyMaterial(ref lightMaterial);
+        DestroyMaterial(ref shadowMaterial);
+        DestroyMaterial(ref compositeMaterial);
+        DestroyMaterial(ref blurMaterial);
+    }
+
+    private static void DestroyMaterial(ref Material m)
+    {
+        if (m == null) return;
+        Destroy(m);
+        m = null;
     }
 
     // --- Light API ---
 
-    public int AddLight(Vector2 pos, Color color, float radius, float intensity, float falloff, float softness)
+    public int AddLight(Vector2 pos, Color color, float radius, float intensity, float falloff, float softness, Color shadowColor)
     {
-        return data.AddLight(pos, color, radius, intensity, falloff, softness);
+        return data.AddLight(pos, color, radius, intensity, falloff, softness, shadowColor);
+    }
+
+    /// <summary>
+    /// 设置某盏灯的阴影绝对覆盖色。Composite 阶段 lerp(lit, shadowColor.rgb, shadowAlpha) 用作绝对色覆盖。
+    /// AddLight 容量满时返回 -1，调用方若未检查直接转发此 lightId 会越界，故内部做防御性范围检查。
+    /// </summary>
+    public void SetShadowColor(int lightId, Color shadowColor)
+    {
+        if ((uint)lightId >= (uint)data.LightShadowColors.Length) return;
+        data.LightShadowColors[lightId] = shadowColor;
     }
 
     public void RemoveLight(int lightId)
@@ -65,6 +102,21 @@ public class Light2DManager : MonoBehaviour
     public void SetLightColor(int lightId, Color color)
     {
         data.LightColors[lightId] = color;
+    }
+
+    public void SetLightRadius(int lightId, float radius)
+    {
+        data.LightRadii[lightId] = radius;
+    }
+
+    public void SetLightIntensity(int lightId, float intensity)
+    {
+        data.LightIntensities[lightId] = intensity;
+    }
+
+    public void SetLightSoftness(int lightId, float softness)
+    {
+        data.LightSoftness[lightId] = softness;
     }
 
     public void SetLightEnabled(int lightId, bool enabled)
@@ -93,6 +145,11 @@ public class Light2DManager : MonoBehaviour
     public void RemoveOccluder(int occluderId)
     {
         data.RemoveOccluder(occluderId);
+    }
+
+    public void SetOccluderRect(int occluderId, Vector2 center, Vector2 size)
+    {
+        data.SetOccluderRect(occluderId, center, size);
     }
 
     // --- Occluder Provider API ---
@@ -147,15 +204,13 @@ public class Light2DManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 在渲染阶段将光照 RT 合成到屏幕（URP 兼容）。
-    /// OnRenderObject 在每个相机渲染当前 GameObject 时都会触发（包括 Scene View / Preview Camera），
-    /// 必须限定为 mainCamera 才合成，否则 Scene View 同帧多次乘法合成造成颜色异常。
+    /// 由 URP Light2DRenderPass 在 AfterRenderingOpaques 阶段调用：把当前帧的 lightRT/shadowRT
+    /// 合成到 cameraColor。temp 是 RenderPass 在 OnCameraSetup 中分配的与 cameraColor 同 desc 的中转 RT。
     /// </summary>
-    private void OnRenderObject()
+    public void Composite(CommandBuffer cmd, RenderTargetIdentifier cameraColor, RenderTargetIdentifier temp)
     {
         if (lightRenderer == null) return;
-        if (Camera.current != mainCamera) return;
-        lightRenderer.Composite();
+        lightRenderer.Composite(cmd, cameraColor, temp);
     }
 
     private void EnsureMaterials()

@@ -15,6 +15,8 @@ public class Light2DData
     public float[] LightIntensities;
     public float[] LightFalloffs;
     public float[] LightSoftness;
+    // 每盏灯独立的阴影色（绝对覆盖色，Composite 阶段 lerp 用 alpha 作遮罩）
+    public Color[] LightShadowColors;
     public bool[] LightActive;
     public int ActiveLightCount { get; private set; }
 
@@ -43,6 +45,7 @@ public class Light2DData
         LightIntensities = new float[maxLights];
         LightFalloffs = new float[maxLights];
         LightSoftness = new float[maxLights];
+        LightShadowColors = new Color[maxLights];
         LightActive = new bool[maxLights];
         ActiveLightCount = 0;
 
@@ -64,7 +67,7 @@ public class Light2DData
             occluderFreeStack[maxOccluders - 1 - i] = i;
     }
 
-    public int AddLight(Vector2 pos, Color color, float radius, float intensity, float falloff, float softness)
+    public int AddLight(Vector2 pos, Color color, float radius, float intensity, float falloff, float softness, Color shadowColor)
     {
         if (lightFreeTop == 0) return -1;
         lightFreeTop--;
@@ -75,6 +78,7 @@ public class Light2DData
         LightIntensities[id] = intensity;
         LightFalloffs[id] = falloff;
         LightSoftness[id] = softness;
+        LightShadowColors[id] = shadowColor;
         LightActive[id] = true;
         ActiveLightCount++;
         return id;
@@ -134,6 +138,29 @@ public class Light2DData
         StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = br, End = tr };
         StaticEdges[StaticEdgeCount++] = new OccluderEdge { Start = tr, End = tl };
         return id;
+    }
+
+    // 原地覆盖已有矩形遮挡的 4 条边。仅当该 id 当前对应 4 条边时生效（即由 AddOccluderRect 创建）。
+    public void SetOccluderRect(int id, Vector2 center, Vector2 size)
+    {
+        if (id < 0 || id >= occluderCapacity) return;
+        if (!occluderActive[id]) return;
+        if (occluderEdgeCount[id] != 4) return;
+
+        int start = occluderStartIndex[id];
+
+        float hw = size.x * 0.5f;
+        float hh = size.y * 0.5f;
+        Vector2 tl = center + new Vector2(-hw, hh);
+        Vector2 tr = center + new Vector2(hw, hh);
+        Vector2 br = center + new Vector2(hw, -hh);
+        Vector2 bl = center + new Vector2(-hw, -hh);
+
+        // 与 AddOccluderRect 保持相同的 CCW winding
+        StaticEdges[start + 0] = new OccluderEdge { Start = tl, End = bl };
+        StaticEdges[start + 1] = new OccluderEdge { Start = bl, End = br };
+        StaticEdges[start + 2] = new OccluderEdge { Start = br, End = tr };
+        StaticEdges[start + 3] = new OccluderEdge { Start = tr, End = tl };
     }
 
     public void RemoveOccluder(int id)

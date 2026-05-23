@@ -49,10 +49,15 @@ public class GameManager : MonoBehaviour
         // 3. 渲染
         spriteInstanceManager.Render();
 
-        // 4. 光影渲染（可选）
+        frameCount++;
+    }
+
+    // 光照 RT 生成放 LateUpdate：Light2DSource / Light2DRectOccluder 都在 Update 同步位置，
+    // Unity 不保证 MB 内 Update 调用顺序——放 Update 里可能比它们先跑，导致灯位/遮挡滞后一帧。
+    // 与 Light2DDemoController.LateUpdate 同源策略。
+    private void LateUpdate()
+    {
         if (light2DManager != null)
             light2DManager.UpdateAndRender();
-
-        frameCount++;
     }
 }

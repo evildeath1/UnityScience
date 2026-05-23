@@ -68,7 +68,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | Feature | 核心类型 | 对外接口 | 备注 |
 |---|---|---|---|
 | **EntityFramework** | `EntityManager`, `MovementSystem`, `CollisionSystem`, `SpriteInstanceManager`, `UniformGrid` | `ISpriteFrameOverride`（帧 UV 覆盖源） | SoA 实体池 + 宽相位网格 + GPU Instancing |
-| **Light2D** | `Light2DManager`, `Light2DData`, `Shadow2DSystem`, `Light2DRenderer` | `IOccluderProvider`（外部遮挡数据源） | 2D 点光源 + 软阴影，WebGL 兼容 |
+| **Light2D** | `Light2DManager`, `Light2DData`, `Shadow2DSystem`, `Light2DRenderer` | `IOccluderProvider`（外部遮挡数据源） | 2D 点光源 + 软阴影 + 每盏灯独立 shadowColor，WebGL 兼容；URP 接入位于 `Features/Light2D/URP/`（需手动注册 `Light2DRendererFeature`） |
 | **SpineGPUAnimation** | `GPUSpineAnimator`, `GPUBoneAttachment`, `GPUAnimationData` | — | 烘焙 Spine 骨骼到纹理，GPU 蒙皮 |
 | **SDFFrameBlend** | `SDFFrameAnimator`, `SDFFrameData` | — | SDF 帧混合，挂在任意 MeshRenderer |
 | **SDFGenerator** | `SDFGenerator`（静态工具类） | — | 纯 Editor，8SSEDT 算法 |
@@ -185,6 +185,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.Light2D` | `Features/Light2D/Runtime/` |
 | `UnityScience.SpineGPUAnimation` | `Features/SpineGPUAnimation/Runtime/` |
 | `UnityScience.SDFFrameBlend` | `Features/SDFFrameBlend/Runtime/` |
+| `UnityScience.Light2D.URP`*（references 含 URP，例外）* | `Features/Light2D/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.Light2D` 的 references 为空 |
 | `UnityScience.DynamicAvoidance` | `Features/DynamicAvoidance/Runtime/` |
 | `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
