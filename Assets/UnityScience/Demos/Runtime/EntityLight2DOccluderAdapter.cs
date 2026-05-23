@@ -10,14 +10,15 @@ public class EntityLight2DOccluderAdapter : IOccluderProvider, System.IDisposabl
     private readonly bool[] shadowCasterFlags;
     private readonly ShadowShapeType[] shadowShapeTypes;
     private readonly int circleSegments;
-    private readonly int maxEdgesPerEntity;
+    private bool warnedCustomShapeUnsupported;
 
-    public int MaxEdges => em.Capacity * maxEdgesPerEntity;
+    // 精确 worst-case：Circle = circleSegments（≤8），AABB 永远 4，每实体上限 = max(circleSegments, 4)。
+    // 之前用 maxEdgesPerOccluder 直接相乘会按 12 等更大值过估，导致 shadowSystem 多分配 50% vertices/indices 缓冲。
+    public int MaxEdges => em.Capacity * Mathf.Max(circleSegments, 4);
 
     public EntityLight2DOccluderAdapter(EntityManager em, int maxEdgesPerOccluder)
     {
         this.em = em;
-        this.maxEdgesPerEntity = maxEdgesPerOccluder;
         this.circleSegments = Mathf.Min(maxEdgesPerOccluder, 8);
         this.shadowCasterFlags = new bool[em.Capacity];
         this.shadowShapeTypes = new ShadowShapeType[em.Capacity];
@@ -48,6 +49,19 @@ public class EntityLight2DOccluderAdapter : IOccluderProvider, System.IDisposabl
     /// </summary>
     public void SetShadowCaster(int entityIdx, bool enabled, ShadowShapeType shape = ShadowShapeType.FromCollider)
     {
+        // 防御 Spawn 池耗尽返回 -1 被直接转发的情况；也兜底其他越界 idx，避免抛 IndexOutOfRangeException 掩盖 Spawn 失败语义。
+        if ((uint)entityIdx >= (uint)shadowCasterFlags.Length)
+        {
+            Debug.LogWarning($"[EntityLight2DOccluderAdapter] SetShadowCaster 收到越界 entityIdx={entityIdx} (Capacity={shadowCasterFlags.Length})，已忽略。常见原因：EntityManager.Spawn 池耗尽返回 -1。");
+            return;
+        }
+        if (shape == ShadowShapeType.Custom && !warnedCustomShapeUnsupported)
+        {
+            // ShadowShapeType.Custom 在本 adapter 没有实现：CollectEdges 会静默跳过该实体，
+            // 一次性给出明确警告避免用户排查到死。如需 Custom 形状，请实现自定义 IOccluderProvider。
+            Debug.LogWarning("[EntityLight2DOccluderAdapter] 该 adapter 不支持 ShadowShapeType.Custom，相关实体将不投影阴影。如需自定义形状，请实现 IOccluderProvider。");
+            warnedCustomShapeUnsupported = true;
+        }
         shadowCasterFlags[entityIdx] = enabled;
         shadowShapeTypes[entityIdx] = shape;
     }
@@ -55,16 +69,16 @@ public class EntityLight2DOccluderAdapter : IOccluderProvider, System.IDisposabl
     public int CollectEdges(OccluderEdge[] buffer, int writeOffset)
     {
         int written = 0;
-        // 由 adapter 自行重建活跃索引：EntityManager 是被动数据容器，
-        // 不依赖任何 system 在每帧驱动 RebuildActiveIndices——adapter 自包含。
-        em.RebuildActiveIndices();
-        int activeCount;
-        int[] activeIndices = em.GetActiveIndices(out activeCount);
         int bufferLen = buffer.Length;
+        int cap = em.Capacity;
+        var alive = em.AliveFlags;
 
-        for (int ai = 0; ai < activeCount; ai++)
+        // 直接遍历 AliveFlags 做 O(Capacity) 扫描，不调 em.RebuildActiveIndices()。
+        // 旧实现会修改 EntityManager 的共享 activeIndices 状态——副作用藏在 IOccluderProvider 实现里，
+        // 多 system 共用 EntityManager 时会互相覆盖快照。本 adapter 仅需自己的快照，与全局解耦。
+        for (int idx = 0; idx < cap; idx++)
         {
-            int idx = activeIndices[ai];
+            if (!alive[idx]) continue;
             if (!shadowCasterFlags[idx]) continue;
             if (shadowShapeTypes[idx] != ShadowShapeType.FromCollider) continue;
 

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5513ce0dd5a81494486bbfc6de405c5c, type: 3}
+  m_Name: AvoidanceConfig
+  m_EditorClassIdentifier: 
+  maxAgents: 1500
+  agentNeighborRadius: 4
+  maxNeighborsNear: 12
+  maxNeighborsMid: 6
+  lodNearRadius: 20
+  lodMidRadius: 60
+  midTimeSliceFrames: 2
+  cellsPerChunk: 64
+  flowFieldCellSize: 0.5
+  flowFieldCacheSize: 8
+  bakeBudgetMsPerFrame: 1
+  timeHorizonAgent: 1.5
+  timeHorizonObstacle: 0.5

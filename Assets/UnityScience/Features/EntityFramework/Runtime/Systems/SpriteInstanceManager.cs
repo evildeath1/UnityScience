@@ -44,12 +44,22 @@ public class SpriteInstanceManager
     private float _sdfSoftness = 0.02f;
 
     /// <summary>
-    /// 注入帧 UV 覆盖源（如 SDF 帧动画）。传 null 关闭覆盖，恢复默认精灵 UV。
+    /// 注入帧 UV 覆盖源（如 SDF 帧动画）。传 (null, null) 关闭覆盖，恢复默认精灵 UV。
     /// EntityFramework 通过 ISpriteFrameOverride 接口与具体动画 Feature 解耦。
     /// </summary>
+    /// <remarks>
+    /// provider 与 sdfMaterial 必须成对：要么都为 null（关闭 SDF 路径），要么都非空；
+    /// 不允许 (null, !=null) 或 (!=null, null) 的拆分组合——前者会让所有实体走 SDF 渲染但 UV 全为 0，
+    /// 后者会白白调 provider.TryGet 但 FlushBatch 仍走默认 material。
+    /// </remarks>
     public void SetFrameOverride(ISpriteFrameOverride frameOverride, Material sdfMaterial,
         float threshold = 0.5f, float softness = 0.02f)
     {
+        if ((frameOverride == null) != (sdfMaterial == null))
+        {
+            Debug.LogError("[SpriteInstanceManager] SetFrameOverride 拒绝 (provider, sdfMaterial) 拆分组合：必须同时为 null 或同时非空。本次调用已忽略。");
+            return;
+        }
         _frameOverride = frameOverride;
         _sdfMaterial = sdfMaterial;
         _sdfThreshold = threshold;
@@ -122,6 +132,9 @@ public class SpriteInstanceManager
 
     private void FlushBatch(int count, Material material)
     {
+        // Clear 防止上一帧 SDF 模式写入的 _FrameA_UVOffsetScale / _SDFThreshold 等残留属性
+        // 在 SetFrameOverride(null,null) 后泄漏到默认材质 batch。
+        propertyBlock.Clear();
         propertyBlock.SetVectorArray(UVOffsetScaleId, batchUVs);
         propertyBlock.SetVectorArray(ColorId, batchColors);
 

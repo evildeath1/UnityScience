@@ -89,10 +89,13 @@ public class EntityManager
     {
         if (!AliveFlags[index]) return;
         AliveFlags[index] = false;
+        ActiveCount--;
+        // 先 invoke 再 push freeStack：若订阅者在回调中重入 Spawn()，
+        // 此时 freeStack 还未包含 index，新 Spawn 不会拿到正在退役的同一槽位，
+        // 避免后续 Despawned 订阅者把刚 Spawn 实体的状态清掉的鬼影 bug。
+        EntityDespawned?.Invoke(index);
         freeStack[freeTop] = index;
         freeTop++;
-        ActiveCount--;
-        EntityDespawned?.Invoke(index);
     }
 
     public void RebuildActiveIndices()

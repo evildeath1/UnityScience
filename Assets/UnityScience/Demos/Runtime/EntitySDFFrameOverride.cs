@@ -27,8 +27,20 @@ public class EntitySDFFrameOverride : ISpriteFrameOverride
 
         var data = registry[animDataId];
         data.GetFrameInterpolation(time, loop, out int fA, out int fB, out float t);
-        frameAUV = data.frameUVs[fA];
-        frameBUV = data.frameUVs[fB];
+
+        // 兜底校验：frameUVs 为 null 或长度为 0 时（资产未配置帧）返回 false，
+        // 避免抛 NullRef/IndexOutOfRange 中断整帧渲染。fA/fB 越界同样兜底。
+        var uvs = data.frameUVs;
+        if (uvs == null || uvs.Length == 0 || (uint)fA >= (uint)uvs.Length || (uint)fB >= (uint)uvs.Length)
+        {
+            frameAUV = default;
+            frameBUV = default;
+            lerp = 0f;
+            return false;
+        }
+
+        frameAUV = uvs[fA];
+        frameBUV = uvs[fB];
         lerp = t;
         return true;
     }
