@@ -28,6 +28,9 @@ minigame_debug
 webgl_debug
 webgl_release
 
+# Superpowers brainstorming/visual-companion runtime data
+.superpowers/
+
 # Auto Claude data directory
 .auto-claude/
 
