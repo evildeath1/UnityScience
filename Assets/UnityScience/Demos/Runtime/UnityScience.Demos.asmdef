@@ -1,0 +1,19 @@
+{
+    "name": "UnityScience.Demos",
+    "rootNamespace": "",
+    "references": [
+        "UnityScience.EntityFramework",
+        "UnityScience.Light2D",
+        "UnityScience.SpineGPUAnimation",
+        "UnityScience.SDFFrameBlend"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

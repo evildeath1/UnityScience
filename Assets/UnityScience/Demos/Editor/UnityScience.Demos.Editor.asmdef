@@ -1,0 +1,20 @@
+{
+    "name": "UnityScience.Demos.Editor",
+    "rootNamespace": "",
+    "references": [
+        "UnityScience.Demos",
+        "UnityScience.EntityFramework",
+        "UnityScience.Light2D",
+        "UnityScience.SpineGPUAnimation",
+        "UnityScience.SDFFrameBlend"
+    ],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

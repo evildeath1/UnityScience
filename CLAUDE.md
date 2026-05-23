@@ -2,123 +2,191 @@
 
 本文件为 Claude Code (claude.ai/code) 在此仓库中工作时提供指引。
 
-## 项目概述
+## 项目定位
 
-UnityScience 是基于 Unity 2022.3.10f1 LTS (URP 14.0.8) 的高性能实体模拟框架。使用 ECS 风格的 Structure-of-Arrays 数据布局、空间分区和 GPU Instancing，管理 10,000+ 实体。同时包含 GPU Spine 动画管线，将骨骼动画烘焙为纹理供 Shader 驱动蒙皮。
+UnityScience 是基于 Unity 2022.3.10f1 LTS + URP 14.0.8 的 **功能合集仓库**。每个功能（Feature）是一个独立、可单独取用的子模块，相互之间不产生运行时依赖。任何人可以从本仓库取走某一个 Feature 目录直接集成到其他 Unity 项目，不需要拖整个仓库。
+
+## 仓库布局
+
+```
+Assets/UnityScience/
+├── Features/                       # 6 个功能模块，每个独立
+│   ├── EntityFramework/            # ECS 实体池 + 碰撞 + GPU 批渲染
+│   ├── Light2D/                    # 2D 点光源 + 软阴影
+│   ├── SpineGPUAnimation/          # Spine 骨骼烘焙 + GPU 蒙皮
+│   ├── SDFFrameBlend/              # SDF 帧混合 Shader + Animator
+│   ├── SDFGenerator/               # 8SSEDT SDF 生成工具（Editor）
+│   └── ParticleToSpriteSheet/      # 粒子帧捕获工具（Editor）
+├── Demos/                          # 多 Feature 装配演示（唯一允许跨 Feature 的位置）
+│   ├── Runtime/                    # GameManager、DemoSpawner、Adapter 等装配脚本
+│   ├── Editor/                     # SceneBuilder 等编辑器装配工具
+│   └── Configs/                    # 所有 ScriptableObject .asset 实例
+docs/
+├── architecture.md                 # 跨 Feature 装配示意 + 解耦原则
+├── adding-a-feature.md             # 新增 Feature 操作模板
+└── superpowers/                    # 历史 plans/specs
+```
+
+每个 Feature 目录内部统一结构：
+
+```
+Features/<Name>/
+├── Runtime/                                # 运行时 C# + Shader
+│   ├── ... 视需要细分 Configs/Core/Systems/Shaders/Adapter ...
+│   └── UnityScience.<Name>.asmdef          # references: []（硬规则）
+├── Editor/                                 # 该 Feature 配套的编辑器工具（可空）
+│   └── UnityScience.<Name>.Editor.asmdef   # Editor only
+├── Tests/                                  # EditMode 测试（asmdef 占位，代码待补）
+│   └── UnityScience.<Name>.Tests.asmdef
+└── README.md                               # 自包含使用说明
+```
+
+## Feature 独立性硬规则（最重要）
+
+1. **任何 Runtime asmdef 的 `references` 字段必须为空**。Feature A 的 Runtime 程序集不允许引用 Feature B 的 Runtime 程序集。
+2. **跨 Feature 协作必须通过接口**：被依赖方在自己的 Runtime 下定义接口（例如 `IOccluderProvider`、`ISpriteFrameOverride`），依赖方在 Demos 装配层实现接口。
+3. **唯一允许跨 Feature 引用的位置**：
+   - `Demos/Runtime/UnityScience.Demos.asmdef`：可同时引用所有 Feature 的 Runtime。
+   - 编辑器工具间的合理工作流依赖（如 `UnityScience.ParticleToSpriteSheet.Editor` 引用 `UnityScience.SDFGenerator.Editor`）。
+   - 同 Feature 内 Editor → Runtime、Tests → Runtime。
+4. 违反上述任一条 = 破坏 Feature 独立性，必须拒收。
+
+### 校验脚本
+
+```bash
+for f in Assets/UnityScience/Features/*/Runtime/*.asmdef; do
+  refs=$(python3 -c "import json,sys;print(json.load(open('$f'))['references'])")
+  [ "$refs" != "[]" ] && echo "FAIL: $f -> $refs"
+done
+```
+
+## 各 Feature 概览
+
+| Feature | 核心类型 | 对外接口 | 备注 |
+|---|---|---|---|
+| **EntityFramework** | `EntityManager`, `MovementSystem`, `CollisionSystem`, `SpriteInstanceManager`, `UniformGrid` | `ISpriteFrameOverride`（帧 UV 覆盖源） | SoA 实体池 + 宽相位网格 + GPU Instancing |
+| **Light2D** | `Light2DManager`, `Light2DData`, `Shadow2DSystem`, `Light2DRenderer` | `IOccluderProvider`（外部遮挡数据源） | 2D 点光源 + 软阴影，WebGL 兼容 |
+| **SpineGPUAnimation** | `GPUSpineAnimator`, `GPUBoneAttachment`, `GPUAnimationData` | — | 烘焙 Spine 骨骼到纹理，GPU 蒙皮 |
+| **SDFFrameBlend** | `SDFFrameAnimator`, `SDFFrameData` | — | SDF 帧混合，挂在任意 MeshRenderer |
+| **SDFGenerator** | `SDFGenerator`（静态工具类） | — | 纯 Editor，8SSEDT 算法 |
+| **ParticleToSpriteSheet** | `ParticleToSpriteSheetWindow` | — | 纯 Editor，依赖 `SDFGenerator` |
+
+## Demos 装配层
+
+`Demos/Runtime/` 是 **唯一允许同时引用多个 Feature** 的代码位置。当前包含：
+
+- `GameManager.cs` — EntityFramework 入口宿主，可选挂接 Light2DManager。
+- `DemoSpawner.cs` — 生成示例实体的脚本。
+- `Light2DDemoController.cs` — Light2D 独立演示控制器，可选通过 Adapter 把 ECS 实体接入光照。
+- `EntityLight2DOccluderAdapter.cs` — 实现 `IOccluderProvider`，把 ECS 实体作为光遮挡数据源。
+- `EntitySDFFrameOverride.cs` — 实现 `ISpriteFrameOverride`，把 `SDFFrameData[]` 注册表作为批渲染的帧 UV 源。
+- `SceneInfoPrinter.cs` — 调试用，打印场景信息。
+- `Editor/SceneBuilder.cs` — `Tools > UnityScience > Scene Builder` 一键生成各演示场景。
+
+## 命名空间
+
+当前阶段保留全局命名（不加 `namespace`），以避免 Unity 场景中 MonoBehaviour 引用失效。未来可分批迁移到：
+
+- Runtime: `UnityScience.<Feature>`
+- Editor: `UnityScience.<Feature>.Editor`
+- Tests: `UnityScience.<Feature>.Tests`
+- Demos: `UnityScience.Demos` / `UnityScience.Demos.Editor`
+
+例外：`Features/SDFGenerator/Editor/SDFGenerator.cs` 与 `Features/ParticleToSpriteSheet/Editor/*.cs` 历史上已带 `UnityScience.Editor.SDFGenerator` / `UnityScience.Editor.ParticleToSpriteSheet` namespace，迁移后保留以避免破坏内部 using 引用。
+
+## 跨 Feature 协作接口清单
+
+| 接口 | 位置 | 用途 | 已知实现 |
+|---|---|---|---|
+| `IOccluderProvider` | `Features/Light2D/Runtime/Adapter/` | 为 Light2D 提供遮挡边数据 | `Demos/Runtime/EntityLight2DOccluderAdapter.cs` |
+| `ISpriteFrameOverride` | `Features/EntityFramework/Runtime/Rendering/` | 为 `SpriteInstanceManager` 提供逐帧 UV 覆盖 | `Demos/Runtime/EntitySDFFrameOverride.cs` |
+
+新增 Feature 间协作 → 优先沿用这套"接口 + 装配层实现"模式。
 
 ## 代码约定
 
-- **中文注释**：所有代码注释、`[Header]`、`[Tooltip]`、`Debug.Log` 均使用中文，新代码也应遵循。
-- **碰撞体类型编码**：`0` = Circle（半径存于 `ColliderSizes.x`），`1` = AABB（半尺寸存于 `ColliderSizes`）。
-- **图层约定**：`0`=玩家, `1`=敌人, `2`=玩家子弹, `3`=敌人子弹（最多 8 层，由 `LayerMasks` byte 数组索引）。
-- **实体数据访问**：直接 SoA 数组下标访问 — `em.Positions[idx]`、`em.Velocities[idx]` 等。`Spawn()` 返回索引，池耗尽返回 `-1`。
-- **系统初始化方式**：纯 C# 系统（EntityManager、MovementSystem、CollisionSystem、SpriteInstanceManager）在 `GameManager.Awake()` 中创建；MonoBehaviour 系统（Light2DManager、GPUSpineAnimator、SDFFrameAnimator）通过 Inspector 挂载。
+- **中文注释**：所有代码注释、`[Header]`、`[Tooltip]`、`Debug.Log` 均使用中文；新代码遵循。
+- **碰撞体类型编码**（EntityFramework）：`0` = Circle（半径存于 `ColliderSizes.x`），`1` = AABB（半尺寸存于 `ColliderSizes`）。
+- **图层约定**（EntityFramework）：`0` = 玩家，`1` = 敌人，`2` = 玩家子弹，`3` = 敌人子弹（最多 8 层，由 `LayerMasks` byte 索引）。
+- **实体数据访问**：直接 SoA 数组下标 — `em.Positions[idx]`、`em.Velocities[idx]` 等。`Spawn()` 返回索引，池耗尽返回 `-1`。
+- **运行时零分配**：Feature 内所有数组在初始化时预分配，不在帧循环中 `new`。
 
 ## 编译验证
 
-修改或新增 C# 代码后，必须运行 MSBuild 验证编译通过，再视为任务完成：
+修改或新增 C# 代码后，必须运行 MSBuild 验证编译通过：
 
 ```bash
 "/c/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/MSBuild.exe" UnityScience.sln -t:Build -verbosity:quiet 2>&1 | grep -iE "error CS|个错误"
 ```
 
-预期输出：`0 个错误`。若出现 `error CS` 行，先修复再继续。
+预期输出：`0 个错误`。
+
+**单 Feature 编译性验证**：临时把其他 Feature 目录移出 `Assets/`，确认目标 Feature 仍能编译——这是检验 Feature 独立性的最严格手段。
 
 ## 运行测试
 
 ```bash
-# 运行全部 EditMode 测试
+# 全部测试
 unity -runTests -testPlatform EditMode -projectPath . -testResults results.xml
 
-# 运行单个测试套件
-unity -runTests -testPlatform EditMode -projectPath . -testFilter EntityManagerTests
-
-# 运行单个测试
-unity -runTests -testPlatform EditMode -projectPath . -testFilter "Tick_LoopingClip_Wraps"
+# 按 Feature 运行（验证独立性）
+unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScience.EntityFramework.Tests
+unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScience.Light2D.Tests
 ```
 
-测试位于 `Assets/UnityScience/Tests/EditMode/`（程序集：EditModeTests，仅编辑器）。
-12 个测试套件，60+ 个测试：EntityManager、UniformGrid、CollisionSystem、MovementSystem、GPUAnimationData、GPUSpineAnimator、SDFGenerator、SDFFrameData、SDFFrameAnimator、Light2DData、Shadow2DSystem、Shadow2DAdapter。
-测试使用 NUnit，直接实例化系统/ScriptableObject（大部分无需 MonoBehaviour；GPUSpineAnimator 测试通过 `AddComponent` 挂载到临时 GameObject）。
+**测试现状**：当前每个 Feature 的 `Tests/` 目录下只有 asmdef 占位，**实际测试代码待补**。新增测试时按 Feature 归属，对应 asmdef 已就位。
 
-## 架构
+## 新增 Feature 操作清单
 
-### 更新管线（每帧，顺序执行）
+1. 在 `Assets/UnityScience/Features/` 下新建 `<NewFeature>/Runtime/Editor/Tests/` 三级目录。
+2. 在 `Runtime/` 下放置 asmdef：复制现有任意 Feature Runtime asmdef 作模板，重命名为 `UnityScience.<NewFeature>`，**`references` 字段保持为空**。
+3. 在 `Editor/`、`Tests/` 下放置对应 asmdef（按现有 Feature 模板）。
+4. 写 Runtime C# 代码与 Shader。如果需要与其他 Feature 协作：
+   - 在 **本** Feature 的 `Runtime/Adapter/` 或类似目录下定义接口（IXxxProvider / IXxxOverride）。
+   - 在 `Demos/Runtime/` 创建适配器实现该接口，由 Demos.asmdef 引用两侧。
+5. 在 `Features/<NewFeature>/README.md` 写自包含使用说明。
+6. 在本 CLAUDE.md 的"各 Feature 概览"和"跨 Feature 协作接口清单"中增加条目。
+7. 运行 MSBuild 验证编译通过；按 Feature 跑测试。
 
-```
-GameManager.Update()
-  1. MovementSystem.Update(dt)       — position += velocity * dt
-  2. CollisionSystem.Update(frame)   — 宽相位网格 -> 窄相位 -> 碰撞事件
-  3. SpriteInstanceManager.Render()  — GPU Instancing 批量渲染
-  4. Light2DManager.UpdateAndRender() — 可选 2D 光影
+## 关键设计决策
 
-Light2DManager.UpdateAndRender()
-  1. Shadow2DAdapter.Sync()          — 将 ECS 实体转换为遮挡边
-  2. Shadow2DSystem.Update()         — 生成阴影几何体
-  3. Light2DRenderer.Render()        — 光照 RT 累积 + 合成
+- **SoA 而非 AoS**（EntityFramework）：实体数据按字段存储在并行数组中，缓存友好。
+- **运行时零分配**（所有 Feature）：池 + 空闲栈避免 GC 压力。
+- **碰撞对缓存**（EntityFramework）：开放寻址哈希表（`ulong key = 排序后的实体对`）跟踪前帧 vs 当前帧，生成 Enter/Stay/Exit 事件。
+- **时间切片**（EntityFramework）：`CollisionConfig` 按图层对定义检测间隔。
+- **骨骼纹理编码**（SpineGPUAnimation）：每根骨骼每帧占 2 像素（2D 仿射矩阵存为 RGBA）。动画纹理宽度 = boneCount * 2，高度 = 所有片段总帧数。
+- **CPU 骨骼读取**（SpineGPUAnimation）：`GPUSpineAnimator.GetBoneMatrix()` 在 CPU 端读取 `_AnimTex` — 纹理必须可读。
+- **接口解耦**：Light2D 与 ECS 通过 `IOccluderProvider`，EntityFramework 与 SDF 通过 `ISpriteFrameOverride`。被依赖方持有接口定义，依赖方在 Demos 装配层实现。
+- **WebGL 兼容**（Light2D、SDFFrameBlend）：所有 Shader 不依赖 Compute / MRT。
 
-GPUSpineAnimator.Update()  — 每对象独立运行，通过 MaterialPropertyBlock 驱动 Shader
-```
+## 程序集定义清单
 
-### 核心数据 (Assets/UnityScience/Core/)
+### Runtime（references 全部为空）
 
-- **EntityManager** — SoA 存储全部实体数据（位置、速度、旋转、缩放、碰撞体、图层、精灵、颜色、存活标记、标签）。对象池 + 空闲栈实现 O(1) 生成/回收，预分配至 `EntityConfig.maxEntityCount`（默认 20,000）。
-- **EntityConfig / RenderConfig / CollisionConfig / Light2DConfig** — ScriptableObject 存储所有可调参数，无硬编码常量。
-- **GPUAnimationData** — ScriptableObject 存储烘焙动画片段信息、骨骼名称、Setup Pose 矩阵。由 Spine GPU Animation Baker 创建。
-- **SDFFrameData** — ScriptableObject 存储帧动画元数据（帧数、FPS、逐帧 UV、SDF 最大距离）。由 ParticleToSpriteSheet 导出或手动创建。
+| asmdef | 路径 |
+|---|---|
+| `UnityScience.EntityFramework` | `Features/EntityFramework/Runtime/` |
+| `UnityScience.Light2D` | `Features/Light2D/Runtime/` |
+| `UnityScience.SpineGPUAnimation` | `Features/SpineGPUAnimation/Runtime/` |
+| `UnityScience.SDFFrameBlend` | `Features/SDFFrameBlend/Runtime/` |
+| `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
-### 系统 (Assets/UnityScience/Systems/)
+### Editor
 
-- **MovementSystem** — 简单欧拉积分，跳过已死亡实体。
-- **CollisionSystem** — 宽相位使用 UniformGrid，窄相位支持 Circle-Circle、AABB-AABB、Circle-AABB。碰撞事件（Enter/Stay/Exit）通过开放寻址哈希表（key = 排序后的实体对）实现。支持逐图层对时间切片（频率节流）和 8x8 图层碰撞矩阵。
-- **UniformGrid** — 固定大小的网格空间分区。网格大小须 >= 2 倍最大碰撞体半径。超范围实体被钳制到世界边界。
-- **SpriteInstanceManager** — 每次 `Graphics.DrawMeshInstanced()` 调用最多批处理 1023 个实体，通过 MaterialPropertyBlock 传递 UV/颜色数据。
-- **GPUSpineAnimator** — 逐实例 MonoBehaviour，驱动 GPU 蒙皮 Spine 动画。支持 `Play()` 和 `CrossFade()` 混合。通过 MaterialPropertyBlock 传递 `_AnimParams`/`_BlendParams`/`_BlendWeight` 给 Shader。CPU 端 `GetBoneMatrix()` 读取动画纹理用于骨骼挂载。
-- **GPUBoneAttachment** — 将 Transform 挂载到 GPUSpineAnimator 的指定骨骼上，支持局部偏移。
-- **SDFFrameAnimator** — 逐实例 MonoBehaviour，驱动 SDF 帧混合动画。支持 `Play()`、`Stop()`、`Pause()`、`SetNormalizedTime()`。通过 MaterialPropertyBlock 传递帧 UV 和插值数据给 Shader。
-- **Light2DManager** — 2D 点光源 + 阴影系统的入口 MonoBehaviour。提供添加/移除光源和遮挡物（边、矩形）的公开 API。可通过 `AttachToEntitySystem()` 与 ECS 关联。
-- **Light2DData** — 光源和遮挡物的 SoA 数组，空闲栈 ID 管理。
-- **Shadow2DSystem** — CPU 阴影几何体生成。对每个光源做遮挡边背面测试、拉伸阴影梯形、可选半影三角形实现软阴影。预分配零 GC 缓冲区。
-- **Shadow2DAdapter** — 读取 EntityManager 的 SoA 数组（ShadowCasterFlags、ColliderTypes、ColliderSizes），转换为 OccluderEdge 列表，与静态边合并。
-- **Light2DRenderer** — 管理光照 RenderTexture。每个光源：叠加光照四边形 + 反减阴影网格。可选 Kawase 模糊。最终乘法合成到场景。
+| asmdef | references |
+|---|---|
+| `UnityScience.SDFGenerator.Editor` | — |
+| `UnityScience.ParticleToSpriteSheet.Editor` | `UnityScience.SDFGenerator.Editor` |
+| `UnityScience.SpineGPUAnimation.Editor` | `UnityScience.SpineGPUAnimation`, `spine-unity`, `spine-unity-editor` |
+| `UnityScience.Demos.Editor` | `UnityScience.Demos` + 全部 Feature.Runtime |
 
-### Shader (Assets/UnityScience/Shaders/)
+### Tests（全部仅 Editor + TestAssemblies）
 
-- **SpriteInstancing.shader** — 实体系统的精灵图集 GPU Instancing。
-- **SpineGPUSkinning.shader** — URP 透明 Shader，在顶点阶段采样 `_AnimTex` 骨骼纹理，支持动画混合。
-- **SDFFrameBlend** — 模块化 HLSL Shader 库（`Assets/UnityScience/Shaders/SDFFrameBlend/`），用于 SDF 帧插值。`SDFFrameBlendInput.hlsl` 声明逐实例属性，`SDFFrameBlend.hlsl` 提供可复用混合函数，`SDFFrameBlend.shader` 是完整的 URP 参考实现，可被任意自定义 Shader 包含。
-- **Light2D** — 模块化 Shader 库（`Assets/UnityScience/Shaders/Light2D/`），用于 2D 光照。`Light2DInput.hlsl`（共享衰减）、`Light2D.shader`（叠加光照）、`Light2DShadow.shader`（反减阴影）、`Light2DComposite.shader`（乘法合成）、`Light2DBlur.shader`（Kawase 模糊）。全部兼容 WebGL，无需 Compute/MRT。
+每个 Feature 一个：`UnityScience.<Feature>.Tests`，仅引用对应 Feature.Runtime + UnityTestRunner + nunit。
 
-### 编辑器工具 (Assets/UnityScience/Editor/)
+## 文档清单
 
-- **ParticleToSpriteSheet** — EditorWindow（`Tools > UnityScience > Particle To Sprite Sheet`），捕获粒子系统帧为精灵图集或单独 PNG，支持实时预览。独立 asmdef：`ParticleToSpriteSheet`。
-- **SpineGPUAnimationBaker** — EditorWindow（`Tools > UnityScience > Spine GPU Animation Baker`），将 Spine 骨骼动画烘焙为骨骼纹理 + 网格 + GPUAnimationData + 材质。依赖 `spine-unity`。编译入 Assembly-CSharp-Editor（无独立 asmdef，需访问 Assembly-CSharp 中的 GPUAnimationData）。
-- **SDFGenerator** — 静态工具类（`Assets/UnityScience/Editor/SDFGenerator/`），使用 8SSEDT 算法生成亚像素精度 SDF 纹理。可处理单张图片或打包多帧为 SDF 精灵图集。独立 asmdef：`SDFGenerator`。
-
-### 关键设计决策
-
-- **SoA 而非 AoS**：实体数据按字段存储在并行数组中，而非逐实体结构体，以获得缓存友好的系统迭代。
-- **运行时零分配**：所有数组在初始化时预分配。空闲栈避免 GC 压力。
-- **碰撞对缓存**：开放寻址哈希表（`ulong key = 排序后的实体对`）跟踪前帧与当前帧，用于生成 Enter/Stay/Exit 事件。
-- **时间切片**：`CollisionConfig` 定义逐图层对检测间隔（如粒子-粒子每 3 帧检测一次）以降低开销。
-- **无主程序集定义**：游戏代码编译进默认 Assembly-CSharp。仅测试和编辑器工具有 `.asmdef` 文件（EditModeTests、ParticleToSpriteSheet、SDFGenerator — 均为仅编辑器）。
-- **骨骼纹理编码**：每根骨骼每帧占 2 像素（2D 仿射矩阵存为 RGBA）。动画纹理宽度 = boneCount * 2，高度 = 所有片段的总帧数。
-- **CPU 骨骼读取**：`GPUSpineAnimator.GetBoneMatrix()` 在 CPU 端读取 `_AnimTex` 用于运行时骨骼挂载 — 纹理必须标记为可读。
-
-### 程序集定义
-
-运行时游戏代码（Core/、Systems/、GameManager、DemoSpawner）**无 asmdef** — 编译进默认 Assembly-CSharp。仅编辑器工具和测试有独立程序集：
-
-| 程序集 | 路径 | 依赖 |
-|--------|------|------|
-| `SDFGenerator` | `Editor/SDFGenerator/` | — |
-| `ParticleToSpriteSheet` | `Editor/ParticleToSpriteSheet/` | `SDFGenerator` |
-| `spine-unity` | `Assets/Spine/Runtime/` | — |
-| `spine-unity-editor` | `Assets/Spine/Editor/` | `spine-unity` |
-| `EditModeTests` | `Tests/EditMode/` | （仅编辑器） |
-
-### 文档
-
-- `docs/light2d-usage.md` — Light2D 阴影系统使用手册（独立模式和 ECS 集成模式）
-- `Assets/UnityScience/Editor/ParticleToSpriteSheet/README.md` — 粒子捕获工具手册
-- `Assets/UnityScience/Editor/SpineGPUAnimation/README.md` — Spine GPU 动画烘焙工具手册
+- `docs/architecture.md` — 跨 Feature 装配与解耦原则细节。
+- `docs/adding-a-feature.md` — 新增 Feature 的完整操作模板。
+- `Features/<Name>/README.md` — 每个 Feature 自包含使用手册（API、示例、配置项）。
+- `docs/superpowers/` — 各 Feature 的历史 plan/spec 文档（保留作历史记录）。

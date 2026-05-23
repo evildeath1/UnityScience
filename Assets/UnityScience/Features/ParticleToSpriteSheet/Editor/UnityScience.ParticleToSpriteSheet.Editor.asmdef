@@ -1,0 +1,14 @@
+{
+    "name": "UnityScience.ParticleToSpriteSheet.Editor",
+    "rootNamespace": "",
+    "references": ["UnityScience.SDFGenerator.Editor"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
