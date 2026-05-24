@@ -8,7 +8,8 @@ public sealed class DynamicAvoidanceDemoController : MonoBehaviour
     [Header("引用")]
     public AvoidanceConfig Config;
     public EntityAgentAdapter AgentAdapter;
-    public TilemapObstacleAdapter ObstacleAdapter;
+    [Tooltip("拖任意实现 IObstacleProvider 的 MonoBehaviour 组件（TilemapObstacleAdapter / SimpleObstacleListAdapter 等）")]
+    public MonoBehaviour ObstacleAdapter;
     public GoalDispatcher GoalSource;
     public DebugRenderer Debugger;
     public Camera MainCamera;
@@ -19,7 +20,11 @@ public sealed class DynamicAvoidanceDemoController : MonoBehaviour
     {
         manager = new AvoidanceManager(Config);
         manager.SetAgentProvider(AgentAdapter);
-        manager.SetObstacleProvider(ObstacleAdapter);
+        // 通过接口注入：拖入的 MonoBehaviour 必须实现 IObstacleProvider
+        var obstacleProvider = ObstacleAdapter as IObstacleProvider;
+        if (obstacleProvider == null && ObstacleAdapter != null)
+            Debug.LogError($"[DynamicAvoidance] {ObstacleAdapter.GetType().Name} 未实现 IObstacleProvider，将无视障碍跑流场。");
+        manager.SetObstacleProvider(obstacleProvider);
         manager.SetGoalSource(GoalSource);
         if (Debugger != null) Debugger.Manager = manager;
     }

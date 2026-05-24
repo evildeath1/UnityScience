@@ -498,8 +498,8 @@ public static class SceneBuilder
         avoidCfg.maxAgents = 1500;
         EditorUtility.SetDirty(avoidCfg);
 
-        // 摄像机
-        var cam = CreateCamera(scene, 50f);
+        // 摄像机：ortho 25，4:3 视野下半宽 ≈33，仍能覆盖 ±30 的目标
+        var cam = CreateCamera(scene, 25f);
 
         // 主控
         var ctrlGo = new GameObject("DynamicAvoidanceDemoController");
@@ -508,10 +508,11 @@ public static class SceneBuilder
         ctrl.Config = avoidCfg;
         ctrl.MainCamera = cam;
 
-        // GameManager 宿主（复用 EntityFramework demo 模式：simple defaults）
+        // GameManager 宿主（复用 EntityFramework 实体池 + Sprite Instancing 渲染）
         var entityCfg    = GetOrCreateAsset<EntityConfig>(ConfigDir, "EntityConfig");
         var collisionCfg = GetOrCreateAsset<CollisionConfig>(ConfigDir, "CollisionConfig");
         var renderCfg    = GetOrCreateAsset<RenderConfig>(ConfigDir, "RenderConfig");
+        EnsurePlaceholderAtlas(renderCfg);
         var gmGo = new GameObject("GameManager");
         SceneManager.MoveGameObjectToScene(gmGo, scene);
         var gm = gmGo.AddComponent<GameManager>();
@@ -521,24 +522,84 @@ public static class SceneBuilder
         gm.worldWidth      = 100f;
         gm.worldHeight     = 100f;
 
-        // Adapter：EntityAgentAdapter
+        // EntityAgentAdapter：按实体 X 正负二分到 goalId 0/1
         var agentAdapter = gmGo.AddComponent<EntityAgentAdapter>();
-        agentAdapter.GameManager = gm;
-        agentAdapter.AgentLayer  = 1;
+        agentAdapter.GameManager     = gm;
+        agentAdapter.AgentLayer      = 1;
+        agentAdapter.DefaultMaxSpeed = 3f;
+        agentAdapter.SplitByX        = true;
         ctrl.AgentAdapter = agentAdapter;
 
-        // Adapter：TilemapObstacleAdapter（Tilemap 留空，由用户手动布）
-        var obsGo = new GameObject("TilemapObstacleAdapter");
+        // DemoSpawner：50 个 agent，中央密集分布，初速 0 让流场带动
+        var spawner = gmGo.AddComponent<DemoSpawner>();
+        spawner.gameManager     = gm;
+        spawner.spawnCount      = 50;
+        spawner.spawnAreaWidth  = 12f;
+        spawner.spawnAreaHeight = 12f;
+        spawner.minSpeed        = 0f;
+        spawner.maxSpeed        = 0f;
+        spawner.colliderRadius  = 0.3f;
+        spawner.defaultLayer    = 1;
+
+        // 10 个静态阻挡：左右各 5 个，中央走廊两侧
+        var obsRoot = new GameObject("Obstacles");
+        SceneManager.MoveGameObjectToScene(obsRoot, scene);
+        var graySprite = GetOrCreateColorSprite("Gray", new Color(0.45f, 0.45f, 0.5f, 1f));
+
+        var centers   = new Vector2[10];
+        var halfSizes = new Vector2[10];
+        int[] xCols  = { -10, 10 };
+        float[] yRows = { -8f, -4f, 0f, 4f, 8f };
+        int idx = 0;
+        for (int c = 0; c < xCols.Length; c++)
+        {
+            for (int r = 0; r < yRows.Length; r++)
+            {
+                float xc = xCols[c];
+                float yr = yRows[r];
+                centers[idx]   = new Vector2(xc, yr);
+                halfSizes[idx] = new Vector2(1f, 1f);
+                var box = new GameObject($"Obstacle_{(xc < 0 ? "L" : "R")}{r}");
+                SceneManager.MoveGameObjectToScene(box, scene);
+                box.transform.SetParent(obsRoot.transform, true);
+                box.transform.position   = new Vector3(xc, yr, 0f);
+                box.transform.localScale = new Vector3(2f, 2f, 1f); // halfSize*2
+                var sr = box.AddComponent<SpriteRenderer>();
+                sr.sprite = graySprite;
+                idx++;
+            }
+        }
+
+        // 阻挡 Adapter
+        var obsGo = new GameObject("ObstacleAdapter");
         SceneManager.MoveGameObjectToScene(obsGo, scene);
-        var obsAdapter = obsGo.AddComponent<TilemapObstacleAdapter>();
-        obsAdapter.CellsPerChunkValue = avoidCfg.cellsPerChunk;
-        obsAdapter.CellSizeValue      = avoidCfg.flowFieldCellSize;
+        var obsAdapter = obsGo.AddComponent<SimpleObstacleListAdapter>();
+        obsAdapter.Centers   = centers;
+        obsAdapter.HalfSizes = halfSizes;
+        // 直接绑定 Config：CellsPerChunk/CellSize 永远跟随 AvoidanceConfig，避免漂移
+        obsAdapter.Config = avoidCfg;
         ctrl.ObstacleAdapter = obsAdapter;
 
-        // Adapter：GoalDispatcher
+        // 2 个可见目标：左红 / 右蓝
+        var redSprite  = GetOrCreateColorSprite("Red",  new Color(1f, 0.25f, 0.25f, 1f));
+        var blueSprite = GetOrCreateColorSprite("Blue", new Color(0.25f, 0.5f, 1f, 1f));
+
+        var goalLeft = new GameObject("Goal_Left");
+        SceneManager.MoveGameObjectToScene(goalLeft, scene);
+        goalLeft.transform.position   = new Vector3(-30f, 0f, 0f);
+        goalLeft.transform.localScale = new Vector3(2f, 2f, 1f);
+        goalLeft.AddComponent<SpriteRenderer>().sprite = redSprite;
+
+        var goalRight = new GameObject("Goal_Right");
+        SceneManager.MoveGameObjectToScene(goalRight, scene);
+        goalRight.transform.position   = new Vector3(30f, 0f, 0f);
+        goalRight.transform.localScale = new Vector3(2f, 2f, 1f);
+        goalRight.AddComponent<SpriteRenderer>().sprite = blueSprite;
+
         var goalGo = new GameObject("GoalDispatcher");
         SceneManager.MoveGameObjectToScene(goalGo, scene);
         var goalSrc = goalGo.AddComponent<GoalDispatcher>();
+        goalSrc.Goals = new Transform[] { goalLeft.transform, goalRight.transform };
         ctrl.GoalSource = goalSrc;
 
         // Debug
@@ -549,6 +610,33 @@ public static class SceneBuilder
 
         SaveAll(avoidCfg, entityCfg, collisionCfg, renderCfg);
         FinishScene(scene, "DynamicAvoidanceDemo");
-        Debug.Log("DynamicAvoidanceDemo 场景已创建。手动步骤：1) 在 obsAdapter 上挂一个 Tilemap；2) 在 GoalDispatcher 上拖 1+ 目标 Transform；3) 用 DemoSpawner 模式 spawn 1500 个 layer=1 的实体。");
+        Debug.Log("DynamicAvoidanceDemo 场景已创建：10 阻挡 / 50 agent / 2 目标。直接进入 PlayMode 观察。");
+    }
+
+    // 创建一张 16x16 纯色 Sprite 资产（缓存到 Configs/Sprites/<name>.asset，避免重建场景丢引用）
+    private static Sprite GetOrCreateColorSprite(string colorName, Color color)
+    {
+        string spritesDir = $"{ConfigDir}/Sprites";
+        EnsureDirectory(spritesDir);
+        string assetPath = $"{spritesDir}/{colorName}.asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+        if (existing != null) return existing;
+
+        var tex = new Texture2D(16, 16, TextureFormat.RGBA32, false);
+        tex.name = $"{colorName}Tex";
+        var pixels = new Color[16 * 16];
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = color;
+        tex.SetPixels(pixels);
+        tex.Apply();
+        tex.filterMode = FilterMode.Point;
+
+        var sprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 16f);
+        sprite.name = colorName;
+
+        // Texture 作主资产 + Sprite 作子资产；通过 LoadAssetAtPath<Sprite> 可读取
+        AssetDatabase.CreateAsset(tex, assetPath);
+        AssetDatabase.AddObjectToAsset(sprite, tex);
+        AssetDatabase.SaveAssets();
+        return sprite;
     }
 }
