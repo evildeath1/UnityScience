@@ -49,4 +49,11 @@ public sealed class AvoidanceConfig : ScriptableObject
 
     [Tooltip("agent 与障碍物的预测时间窗口（秒）")]
     public float timeHorizonObstacle   = 0.5f;
+
+    [Header("到达 / 分离")]
+    [Tooltip("agent 距真实目标点小于此距离视为已到达：PrefVel=0 但仍作为邻居参与避让，让后到者环形堆积")]
+    public float arrivalRadius         = 1.0f;
+
+    [Tooltip("位置纠正层强度：重叠时叠加到 NewVel 上的分离速度大小 = (combinedRadius - dist) * strength")]
+    public float separationStrength    = 5.0f;
 }

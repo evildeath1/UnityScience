@@ -9,6 +9,8 @@ internal sealed class FlowFieldBaker
     private FlowFieldGrid grid;
     private byte[]        obstacleMask;
     private bool          inProgress;
+    private int           goalCellCached;
+    private Vector2       goalWorldCached;
 
     private readonly System.Diagnostics.Stopwatch sw = new System.Diagnostics.Stopwatch();
 
@@ -24,6 +26,8 @@ internal sealed class FlowFieldBaker
         int gx = Mathf.Clamp((int)((goalWorld.x - originX) / grid.CellSize), 0, grid.CellsPerSide - 1);
         int gy = Mathf.Clamp((int)((goalWorld.y - originY) / grid.CellSize), 0, grid.CellsPerSide - 1);
         int goalCell = gy * grid.CellsPerSide + gx;
+        goalCellCached  = goalCell;
+        goalWorldCached = goalWorld;
 
         if (obstacleMask[goalCell] != 0)
         {
@@ -98,8 +102,19 @@ internal sealed class FlowFieldBaker
 
                 if (bestNeighbor < 0)
                 {
-                    grid.Dx[idx] = 0f;
-                    grid.Dy[idx] = 0f;
+                    if (idx == goalCellCached)
+                    {
+                        // 目标 cell：方向指向 sub-cell 内的真实目标点，避免到达 cell 后流场退化为 (0,0)
+                        float cxWorld = (cx + 0.5f) * grid.CellSize + grid.ChunkCoord.x * grid.ChunkSize;
+                        float cyWorld = (cy + 0.5f) * grid.CellSize + grid.ChunkCoord.y * grid.ChunkSize;
+                        grid.Dx[idx] = goalWorldCached.x - cxWorld;
+                        grid.Dy[idx] = goalWorldCached.y - cyWorld;
+                    }
+                    else
+                    {
+                        grid.Dx[idx] = 0f;
+                        grid.Dy[idx] = 0f;
+                    }
                 }
                 else
                 {

@@ -16,6 +16,7 @@ internal sealed class AgentData
     public readonly float[]   MaxSpeed;
     public readonly int[]     GoalId;
     public readonly byte[]    LodTier;
+    public readonly bool[]    Arrived;
 
     // ---- 邻居查询结果（每帧重算） ----
     // NeighborStart[i] = 第 i 个 agent 在 NeighborIds 中的起始偏移
@@ -35,6 +36,7 @@ internal sealed class AgentData
         MaxSpeed = new float[capacity];
         GoalId = new int[capacity];
         LodTier = new byte[capacity];
+        Arrived = new bool[capacity];
         NeighborStart = new int[capacity + 1];
         NeighborIds = new int[capacity * maxNeighborsPerAgent];
         NeighborTotal = 0;

@@ -25,3 +25,5 @@ MonoBehaviour:
   bakeBudgetMsPerFrame: 1
   timeHorizonAgent: 1.5
   timeHorizonObstacle: 0.5
+  arrivalRadius: 1
+  separationStrength: 5

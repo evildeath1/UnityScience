@@ -153,14 +153,36 @@ public sealed class AvoidanceManager
                     agents.PrefVel[i] = Vector2.zero;
                     continue;
                 }
+                // 真实目标点（用于 arrival 判定 + 流场退化兜底）
+                Vector2 goalWorld = goalSource.GetGoalPosition(goalId);
+                Vector2 toGoal = goalWorld - pos;
+                float distToGoal = toGoal.magnitude;
+
+                // 到达半径内：完全停下，仍保留位置/半径让其他 agent 把它当 obstacle 绕开
+                if (distToGoal <= config.arrivalRadius)
+                {
+                    agents.PrefVel[i] = Vector2.zero;
+                    agents.Arrived[i] = true;
+                    continue;
+                }
+                agents.Arrived[i] = false;
+
+                // 取流场方向；目标 cell / 边界 / 不可达让 Sample 返回 0 时回退到指向真实目标
                 Vector2 dir = grid.Sample(pos);
-                agents.PrefVel[i] = dir.normalized * agents.MaxSpeed[i];
+                if (dir.sqrMagnitude < 1e-6f) dir = toGoal;
+                if (dir.sqrMagnitude < 1e-6f) { agents.PrefVel[i] = Vector2.zero; continue; }
+
+                // 接近区 [arrivalRadius, 2*arrivalRadius] 内线性减速，避免全速冲撞挤压
+                float speedFactor = Mathf.Clamp01((distToGoal - config.arrivalRadius) / config.arrivalRadius);
+                agents.PrefVel[i] = dir.normalized * agents.MaxSpeed[i] * speedFactor;
             }
         }
 
         // —— Step 6 & 7: KNN 查询 + ORCA 求解 ——
         orcaSw.Restart();
         BuildNeighborsAndSolve(dt);
+        // ORCA 后的位置纠正层：仅对已重叠 agent 叠加分离速度，补救 ORCA 在 PrefVel=0 + 多邻居夹击下的 0 速兜底
+        ApplySeparation();
         orcaSw.Stop();
         stats.OrcaMs = (float)orcaSw.Elapsed.TotalMilliseconds;
 
@@ -257,6 +279,39 @@ public sealed class AvoidanceManager
                 agents.Radius[i], agents.MaxSpeed[i],
                 neighborPosScratch, neighborVelScratch, neighborRadiusScratch, nUsed,
                 config.timeHorizonAgent, dt);
+        }
+    }
+
+    /// <summary>
+    /// 位置纠正层：对已重叠（dist &lt; combinedRadius）的 agent 对叠加分离速度。
+    /// 用于补救 ORCA 在 PrefVel=0 + 多邻居夹击场景下的零速度兜底，以及流场把多 agent 推向同一目标 cell 后的堆叠。
+    /// 仅修正"已重叠"，不破坏 ORCA 的预测避让方向。
+    /// </summary>
+    private void ApplySeparation()
+    {
+        int count = agents.Count;
+        float strength = config.separationStrength;
+        if (strength <= 0f) return;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (agents.LodTier[i] == LodPolicy.Far) continue;
+
+            int[] cands = neighborGrid.QueryCircle(agents.Pos[i], config.agentNeighborRadius, out int candCount);
+            Vector2 push = Vector2.zero;
+            for (int k = 0; k < candCount; k++)
+            {
+                int j = cands[k];
+                if (j == i) continue;
+                Vector2 diff = agents.Pos[i] - agents.Pos[j];
+                float distSq = diff.sqrMagnitude;
+                float combined = agents.Radius[i] + agents.Radius[j];
+                if (distSq >= combined * combined || distSq < 1e-8f) continue;
+                float dist = Mathf.Sqrt(distSq);
+                push += diff / dist * (combined - dist) * strength;
+            }
+            if (push.sqrMagnitude > 0f)
+                agents.NewVel[i] = OrcaMath.ClampLength(agents.NewVel[i] + push, agents.MaxSpeed[i]);
         }
     }
 }
