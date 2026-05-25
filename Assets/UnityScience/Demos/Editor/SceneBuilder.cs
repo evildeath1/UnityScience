@@ -705,10 +705,28 @@ public static class SceneBuilder
         picker.fog = mgr;
         picker.planeZ = 0f;
 
-        // 5) 提示文本
+        // 5) Viewer：跟随揭示的视野单位（黄色方块 + WASD 控制）
+        var viewerGo = new GameObject("FogViewer");
+        SceneManager.MoveGameObjectToScene(viewerGo, scene);
+        // z=-0.1 让方块显示在云之前（云在 z=0）
+        viewerGo.transform.position = new Vector3(mapCenter.x, mapCenter.y, -0.1f);
+        viewerGo.transform.localScale = new Vector3(cfg.cellSize * 2f, cfg.cellSize * 2f, 1f);
+        viewerGo.AddComponent<MeshFilter>().sharedMesh = CreateQuadAsset();
+        var viewerMr = viewerGo.AddComponent<MeshRenderer>();
+        viewerMr.sharedMaterial = GetOrCreateViewerMarkerMaterial();
+
+        var viewer = viewerGo.AddComponent<FogOfWarViewer>();
+        viewer.fog = mgr;
+        viewer.visionRadius = cfg.defaultVisionRadius;
+        viewer.enableInput = true;
+        viewer.moveSpeed = cfg.cellSize * 8f;
+        viewer.revealOnEnable = true;
+
+        // 6) 提示文本
         CreateInfoText(scene,
             "[FogOfWar SLG 迷雾]\n" +
-            "左键点击格子：立即解锁 (R=1) + 0.7s 溶解动画\n" +
+            "WASD / 方向键：移动黄色方块，周围视野实时揭示；离开后渐渐回云\n" +
+            "左键点击格子：立即解锁 (R=1) + 溶解动画\n" +
             "右键点击格子：选中并闪烁高亮\n" +
             "配置：Assets/UnityScience/Demos/Configs/FogOfWarConfig.asset\n" +
             "贴图：Assets/UnityScience/Features/FogOfWar/Runtime/Textures/");
@@ -781,6 +799,26 @@ public static class SceneBuilder
             mat.mainTexture = tex;
             // URP/Unlit 的 tiling = 每格一次 → 让棋盘大小覆盖 gridSize 个 cell
             mat.mainTextureScale = new Vector2(gridSize / 8f, gridSize / 8f);
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+        return mat;
+    }
+
+    // FogViewer 黄色标记材质（URP/Unlit 亮黄色），存到 ConfigDir 复用
+    private static Material GetOrCreateViewerMarkerMaterial()
+    {
+        string matPath = $"{ConfigDir}/FogViewerMarker_Mat.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+            mat = new Material(shader);
+            // URP/Unlit 与 Unlit/Color 都支持 _BaseColor / _Color，分别设置一遍兼容
+            var yellow = new Color(1f, 0.85f, 0.15f, 1f);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", yellow);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", yellow);
+            EnsureDirectory(ConfigDir);
             AssetDatabase.CreateAsset(mat, matPath);
         }
         return mat;

@@ -1,16 +1,28 @@
 using UnityEngine;
 
 /// <summary>
-/// 单例风格的"多 cell 并行溶解计时器"。
-/// 文章思路要点 7：点击解锁瞬间立即提交 R 通道；B 通道由本计时器以缓动方式从 0 推到 1，
-/// 不同 cell 之间互不影响。运行时零分配：空闲槽位用 freeStack 复用。
+/// 多 cell 并行溶解计时器（双向）。
+/// Forward 方向把 B 通道从 0 推到 255（用于解锁/进入视野）；
+/// Backward 方向把 B 通道从 255 推回 0（用于离开视野后回云）。
+/// 同一 cell 在反向重入时按当前进度做无缝衔接，B 值不跳变。
+/// 运行时零分配：空闲槽位由 freeStack 复用。
 /// </summary>
 internal sealed class DissolveTimer
 {
+    /// <summary>
+    /// 溶解方向：Forward = 解锁淡入（云退散），Backward = 离开淡出（云覆盖回来）。
+    /// </summary>
+    public enum Direction : byte
+    {
+        Forward = 0,
+        Backward = 1,
+    }
+
     private struct Slot
     {
         public int cellIdx;
         public float elapsed;
+        public Direction dir;
         public bool active;
     }
 
@@ -31,16 +43,34 @@ internal sealed class DissolveTimer
     }
 
     /// <summary>
-    /// 启动指定 cell 的溶解。若同一 cell 已 active 则忽略，避免动画重置造成观感跳动。
+    /// 启动指定 cell 的溶解。规则：
+    /// - 若同 cell 已 active 且方向相同 → 忽略，避免动画重置造成观感跳动；
+    /// - 若同 cell 已 active 但方向相反 → 复用 slot 并反转方向，按当前 t 计算无缝衔接的 elapsed；
+    /// - 否则从 freeStack 申请新 slot。
     /// </summary>
-    public void Start(int cellIdx)
+    public void Start(int cellIdx, Direction dir, float forwardDuration, float backwardDuration)
     {
         for (int i = 0; i < slots.Length; i++)
         {
-            if (slots[i].active && slots[i].cellIdx == cellIdx)
+            if (!slots[i].active || slots[i].cellIdx != cellIdx) continue;
+
+            if (slots[i].dir == dir)
             {
+                // 同向重入：忽略
                 return;
             }
+
+            // 反向重入：无缝衔接
+            // SmoothStep(0,1,x) 满足 SmoothStep(0,1,1-x) = 1 - SmoothStep(0,1,x)，
+            // 所以希望切换后 B 值连续：新 t' 满足 t' = 1 - 当前 t
+            float oldDur = slots[i].dir == Direction.Forward ? forwardDuration : backwardDuration;
+            if (oldDur <= 0f) oldDur = 0.0001f;
+            float tOld = Mathf.Clamp01(slots[i].elapsed / oldDur);
+            float newDur = dir == Direction.Forward ? forwardDuration : backwardDuration;
+            if (newDur <= 0f) newDur = 0.0001f;
+            slots[i].dir = dir;
+            slots[i].elapsed = newDur * (1f - tOld);
+            return;
         }
 
         if (freeTop <= 0)
@@ -51,23 +81,30 @@ internal sealed class DissolveTimer
         int slotIdx = freeStack[--freeTop];
         slots[slotIdx].cellIdx = cellIdx;
         slots[slotIdx].elapsed = 0f;
+        slots[slotIdx].dir = dir;
         slots[slotIdx].active = true;
     }
 
     /// <summary>
     /// 每帧推进所有活跃 slot，把缓动后的进度写到 grid 的 B 通道。
+    /// 正向：B = SmoothStep(0,1,t) * 255；反向：B = (1 - SmoothStep(0,1,t)) * 255。
     /// </summary>
-    public void Tick(float dt, FogGrid grid, float duration)
+    public void Tick(float dt, FogGrid grid, float forwardDuration, float backwardDuration)
     {
-        if (duration <= 0f) duration = 0.0001f;
+        if (forwardDuration <= 0f) forwardDuration = 0.0001f;
+        if (backwardDuration <= 0f) backwardDuration = 0.0001f;
 
         for (int i = 0; i < slots.Length; i++)
         {
             if (!slots[i].active) continue;
 
             slots[i].elapsed += dt;
-            float t = Mathf.Clamp01(slots[i].elapsed / duration);
-            byte b = (byte)(Mathf.SmoothStep(0f, 1f, t) * 255f);
+            float dur = slots[i].dir == Direction.Forward ? forwardDuration : backwardDuration;
+            float t = Mathf.Clamp01(slots[i].elapsed / dur);
+            float s = Mathf.SmoothStep(0f, 1f, t);
+            byte b = slots[i].dir == Direction.Forward
+                ? (byte)(s * 255f)
+                : (byte)((1f - s) * 255f);
             grid.WriteB(slots[i].cellIdx, b);
 
             if (t >= 1f)

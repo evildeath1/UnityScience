@@ -82,4 +82,14 @@ public sealed class FogOfWarConfig : ScriptableObject
 
     [Tooltip("解锁到完全可见的过渡时长（秒）；与点击瞬间 R 通道写入完全解耦")]
     public float dissolveDuration = 0.7f;
+
+    [Header("视野跟随")]
+    [Tooltip("Viewer 离开后回云的过渡时长（秒）；与 dissolveDuration 独立可调，通常略长于淡入更自然")]
+    public float refogDuration = 1.2f;
+
+    [Tooltip("FogOfWarViewer 的默认视野半径（米）；Viewer.visionRadius<=0 时回退到此值")]
+    public float defaultVisionRadius = 6f;
+
+    [Tooltip("回云时是否清除 R 通道：false=保留\"已探索\"标记（经典 RTS 灰雾语义）；true=R 完全跟随当前视野，离开即归零")]
+    public bool clearUnlockOnRefog = false;
 }
