@@ -639,4 +639,172 @@ public static class SceneBuilder
         AssetDatabase.SaveAssets();
         return sprite;
     }
+
+    // =========================================================
+    //  5. FogOfWar SLG 迷雾测试场景
+    // =========================================================
+    [MenuItem("Tools/UnityScience/Scene Builder/5 - FogOfWar SLG 迷雾")]
+    public static void BuildFogOfWarScene()
+    {
+        var scene = CreateCleanScene("FogOfWarDemo");
+
+        // 1) 前置资源：缺贴图或 Config 就走 FogTextureGenerator 一次性生成
+        var cfg = EnsureFogOfWarAssets();
+        if (cfg == null)
+        {
+            FinishScene(scene, "FogOfWarDemo");
+            return;
+        }
+
+        float worldSize = cfg.gridSize * cfg.cellSize;
+        Vector3 mapCenter = new Vector3(
+            cfg.gridOrigin.x + worldSize * 0.5f,
+            cfg.gridOrigin.y + worldSize * 0.5f,
+            0f);
+
+        // 2) 相机：俯视正交，视野略大于地图
+        var cam = CreateCamera(scene, worldSize * 0.55f);
+        cam.transform.position = new Vector3(mapCenter.x, mapCenter.y, -10f);
+        cam.backgroundColor = new Color(0.05f, 0.06f, 0.08f, 1f);
+
+        // 3) 棋盘底图（在云下方，证明解锁后能看到地图）
+        var groundGo = new GameObject("GroundCheckerboard");
+        SceneManager.MoveGameObjectToScene(groundGo, scene);
+        groundGo.transform.position = new Vector3(mapCenter.x, mapCenter.y, 0.5f); // 比云远一点（避免 Z 冲突）
+        groundGo.transform.localScale = new Vector3(worldSize, worldSize, 1f);
+        groundGo.AddComponent<MeshFilter>().sharedMesh = CreateQuadAsset();
+        var groundMr = groundGo.AddComponent<MeshRenderer>();
+        groundMr.sharedMaterial = GetOrCreateCheckerMaterial(cfg.gridSize);
+
+        // 4) FogOfWarRoot：云 + Manager + Picker
+        var fogShader = Shader.Find("UnityScience/FogOfWar");
+        if (fogShader == null)
+        {
+            EditorUtility.DisplayDialog(
+                "FogOfWar Shader 缺失",
+                "找不到 Shader \"UnityScience/FogOfWar\"。请确认 Features/FogOfWar/Runtime/Shaders/FogOfWar.shader 已被 Unity 导入。",
+                "好");
+            FinishScene(scene, "FogOfWarDemo");
+            return;
+        }
+
+        var fogGo = new GameObject("FogOfWarRoot");
+        SceneManager.MoveGameObjectToScene(fogGo, scene);
+        fogGo.transform.position = new Vector3(mapCenter.x, mapCenter.y, 0f);
+        fogGo.transform.localScale = new Vector3(worldSize, worldSize, 1f);
+        fogGo.AddComponent<MeshFilter>().sharedMesh = CreateQuadAsset();
+        var fogMr = fogGo.AddComponent<MeshRenderer>();
+        fogMr.sharedMaterial = GetOrCreateFogMaterial(fogShader, cfg);
+
+        var mgr = fogGo.AddComponent<FogOfWarManager>();
+        mgr.config = cfg;
+        mgr.fogRenderer = fogMr;
+
+        var picker = fogGo.AddComponent<GridPicker>();
+        picker.targetCamera = cam;
+        picker.fog = mgr;
+        picker.planeZ = 0f;
+
+        // 5) 提示文本
+        CreateInfoText(scene,
+            "[FogOfWar SLG 迷雾]\n" +
+            "左键点击格子：立即解锁 (R=1) + 0.7s 溶解动画\n" +
+            "右键点击格子：选中并闪烁高亮\n" +
+            "配置：Assets/UnityScience/Demos/Configs/FogOfWarConfig.asset\n" +
+            "贴图：Assets/UnityScience/Features/FogOfWar/Runtime/Textures/");
+
+        SaveAll(cfg);
+        FinishScene(scene, "FogOfWarDemo");
+        Debug.Log($"[SceneBuilder] FogOfWarDemo 已生成：grid {cfg.gridSize}×{cfg.gridSize}，世界尺寸 {worldSize:F1}×{worldSize:F1}。");
+    }
+
+    // 缺资源就调 FogTextureGenerator 生成；返回回填好的 Config（缺失时返回 null 并报错）
+    private static FogOfWarConfig EnsureFogOfWarAssets()
+    {
+        const string cloudPath    = "Assets/UnityScience/Features/FogOfWar/Runtime/Textures/Cloud.png";
+        const string dissolvePath = "Assets/UnityScience/Features/FogOfWar/Runtime/Textures/Dissolve.png";
+        const string cfgPath      = ConfigDir + "/FogOfWarConfig.asset";
+
+        bool needGen = !System.IO.File.Exists(cloudPath)
+                    || !System.IO.File.Exists(dissolvePath)
+                    || AssetDatabase.LoadAssetAtPath<FogOfWarConfig>(cfgPath) == null;
+        if (needGen)
+        {
+            FogTextureGenerator.Generate();
+        }
+
+        var cfg = AssetDatabase.LoadAssetAtPath<FogOfWarConfig>(cfgPath);
+        if (cfg == null || cfg.cloudTex == null || cfg.dissolveTex == null)
+        {
+            Debug.LogError("[SceneBuilder] 生成 FogOfWar 资源失败；请手动执行 Tools/UnityScience/Fog Texture Generator");
+            return null;
+        }
+        return cfg;
+    }
+
+    // 程序化生成 8×8 黑白棋盘材质（URP Unlit），存到 ConfigDir 复用
+    private static Material GetOrCreateCheckerMaterial(int gridSize)
+    {
+        string texPath = $"{ConfigDir}/FogCheckerTex.asset";
+        string matPath = $"{ConfigDir}/FogChecker_Mat.mat";
+
+        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+        if (tex == null)
+        {
+            tex = new Texture2D(256, 256, TextureFormat.RGBA32, false);
+            tex.name = "FogCheckerTex";
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Repeat;
+            var pixels = new Color[256 * 256];
+            for (int y = 0; y < 256; y++)
+            {
+                for (int x = 0; x < 256; x++)
+                {
+                    bool dark = (((x / 32) + (y / 32)) & 1) == 0;
+                    pixels[y * 256 + x] = dark
+                        ? new Color(0.18f, 0.22f, 0.28f, 1f)
+                        : new Color(0.32f, 0.36f, 0.42f, 1f);
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            EnsureDirectory(ConfigDir);
+            AssetDatabase.CreateAsset(tex, texPath);
+        }
+
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Unlit/Texture");
+            mat = new Material(shader);
+            mat.mainTexture = tex;
+            // URP/Unlit 的 tiling = 每格一次 → 让棋盘大小覆盖 gridSize 个 cell
+            mat.mainTextureScale = new Vector2(gridSize / 8f, gridSize / 8f);
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+        return mat;
+    }
+
+    // 生成 FogOfWar 主材质（每次重建一份，避免引用同一份导致 _GridParams 在不同 demo 间漂移）
+    private static Material GetOrCreateFogMaterial(Shader shader, FogOfWarConfig cfg)
+    {
+        string matPath = $"{ConfigDir}/FogOfWar_Mat.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
+        {
+            mat = new Material(shader);
+            EnsureDirectory(ConfigDir);
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+        else
+        {
+            mat.shader = shader;
+        }
+        // 把贴图引用同步到材质（运行时其余参数由 MaterialPropertyBlock 推）
+        mat.SetTexture("_CloudTex", cfg.cloudTex);
+        mat.SetTexture("_DissolveTex", cfg.dissolveTex);
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
 }

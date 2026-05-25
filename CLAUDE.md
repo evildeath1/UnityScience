@@ -74,6 +74,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | **SDFGenerator** | `SDFGenerator`（静态工具类） | — | 纯 Editor，8SSEDT 算法 |
 | **ParticleToSpriteSheet** | `ParticleToSpriteSheetWindow` | — | 纯 Editor，依赖 `SDFGenerator` |
 | **DynamicAvoidance** | `AvoidanceManager`, `OrcaSolver`, `FlowFieldBaker`, `FlowFieldCache` | `IAgentProvider`, `IObstacleProvider`, `IGoalSource` | 流场 + ORCA，2D 俯视，WebGL 1000-2000 agent |
+| **FogOfWar** | `FogOfWarManager`, `FogGrid`, `DissolveTimer`, `GridPicker` | — | SLG 大地图迷雾：RGB Mask 分工（R=解锁/G=选中/B=溶解）+ 双向流动云 + 投影 Pass，WebGL 兼容 |
 
 ## Demos 装配层
 
@@ -187,6 +188,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.SDFFrameBlend` | `Features/SDFFrameBlend/Runtime/` |
 | `UnityScience.Light2D.URP`*（references 含 URP，例外）* | `Features/Light2D/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.Light2D` 的 references 为空 |
 | `UnityScience.DynamicAvoidance` | `Features/DynamicAvoidance/Runtime/` |
+| `UnityScience.FogOfWar` | `Features/FogOfWar/Runtime/` |
 | `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
 ### Editor
@@ -198,6 +200,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.SpineGPUAnimation.Editor` | `UnityScience.SpineGPUAnimation`, `spine-unity`, `spine-unity-editor` |
 | `UnityScience.Demos.Editor` | `UnityScience.Demos` + 4 个含 Runtime 的 Feature（EntityFramework、Light2D、SpineGPUAnimation、SDFFrameBlend） |
 | `UnityScience.DynamicAvoidance.Editor` | `UnityScience.DynamicAvoidance` |
+| `UnityScience.FogOfWar.Editor` | `UnityScience.FogOfWar` |
 
 ### Tests（全部仅 Editor + TestAssemblies）
 

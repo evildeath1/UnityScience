@@ -7,7 +7,9 @@
         "UnityScience.Light2D",
         "UnityScience.SpineGPUAnimation",
         "UnityScience.SDFFrameBlend",
-        "UnityScience.DynamicAvoidance"
+        "UnityScience.DynamicAvoidance",
+        "UnityScience.FogOfWar",
+        "UnityScience.FogOfWar.Editor"
     ],
     "includePlatforms": [
         "Editor"
