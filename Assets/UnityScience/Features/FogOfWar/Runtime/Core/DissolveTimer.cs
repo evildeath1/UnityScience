@@ -9,6 +9,9 @@ using UnityEngine;
 /// </summary>
 internal sealed class DissolveTimer
 {
+    // 防 0 除：duration 实际为 0 时退化到瞬间完成（避免 NaN）
+    private const float MinDuration = 0.0001f;
+
     /// <summary>
     /// 溶解方向：Forward = 解锁淡入（云退散），Backward = 离开淡出（云覆盖回来）。
     /// </summary>
@@ -63,11 +66,9 @@ internal sealed class DissolveTimer
             // 反向重入：无缝衔接
             // SmoothStep(0,1,x) 满足 SmoothStep(0,1,1-x) = 1 - SmoothStep(0,1,x)，
             // 所以希望切换后 B 值连续：新 t' 满足 t' = 1 - 当前 t
-            float oldDur = slots[i].dir == Direction.Forward ? forwardDuration : backwardDuration;
-            if (oldDur <= 0f) oldDur = 0.0001f;
+            float oldDur = Mathf.Max(MinDuration, slots[i].dir == Direction.Forward ? forwardDuration : backwardDuration);
             float tOld = Mathf.Clamp01(slots[i].elapsed / oldDur);
-            float newDur = dir == Direction.Forward ? forwardDuration : backwardDuration;
-            if (newDur <= 0f) newDur = 0.0001f;
+            float newDur = Mathf.Max(MinDuration, dir == Direction.Forward ? forwardDuration : backwardDuration);
             slots[i].dir = dir;
             slots[i].elapsed = newDur * (1f - tOld);
             return;
@@ -91,8 +92,8 @@ internal sealed class DissolveTimer
     /// </summary>
     public void Tick(float dt, FogGrid grid, float forwardDuration, float backwardDuration)
     {
-        if (forwardDuration <= 0f) forwardDuration = 0.0001f;
-        if (backwardDuration <= 0f) backwardDuration = 0.0001f;
+        forwardDuration = Mathf.Max(MinDuration, forwardDuration);
+        backwardDuration = Mathf.Max(MinDuration, backwardDuration);
 
         for (int i = 0; i < slots.Length; i++)
         {

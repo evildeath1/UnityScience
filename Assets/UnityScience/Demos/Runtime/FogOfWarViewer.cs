@@ -10,6 +10,9 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class FogOfWarViewer : MonoBehaviour
 {
+    // visionRadius<=0 且 Config.defaultVisionRadius<=0 时的最终兜底半径（米）
+    private const float DefaultFallbackRadius = 6f;
+
     [Header("引用")]
     [Tooltip("迷雾管理器；留空时 Awake 自动 FindAnyObjectByType<FogOfWarManager>()")]
     public FogOfWarManager fog;
@@ -73,16 +76,14 @@ public sealed class FogOfWarViewer : MonoBehaviour
         {
             return fog.config.defaultVisionRadius;
         }
-        return 6f;
+        return DefaultFallbackRadius;
     }
 
     private void OnDrawGizmosSelected()
     {
-        float r = visionRadius;
-        if (r <= 0f && fog != null && fog.config != null) r = fog.config.defaultVisionRadius;
-        if (r <= 0f) r = 6f;
-
+        float r = GetEffectiveRadius();
         Gizmos.color = new Color(1f, 0.9f, 0.2f, 0.85f);
+
         // 画 XY 平面上的圆环
         const int seg = 48;
         Vector3 prev = transform.position + new Vector3(r, 0f, 0f);

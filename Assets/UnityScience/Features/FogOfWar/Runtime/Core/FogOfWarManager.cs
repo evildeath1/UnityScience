@@ -45,7 +45,6 @@ public sealed class FogOfWarManager : MonoBehaviour
     // 视野跟随：两套集合做差集判定（多 Viewer 在同一帧累加揭示）
     private HashSet<int> activeCellsThisFrame;
     private HashSet<int> activeCellsLastFrame;
-    private int lastViewerFrameId = -1;
 
     public Texture2D MaskTexture => grid != null ? grid.Tex : null;
 
@@ -112,7 +111,6 @@ public sealed class FogOfWarManager : MonoBehaviour
         else activeCellsThisFrame.Clear();
         if (activeCellsLastFrame == null) activeCellsLastFrame = new HashSet<int>(estimatedCells);
         else activeCellsLastFrame.Clear();
-        lastViewerFrameId = -1;
 
         mpb = new MaterialPropertyBlock();
         PushAllShaderParams();
@@ -125,43 +123,32 @@ public sealed class FogOfWarManager : MonoBehaviour
     /// </summary>
     public void Unlock(int x, int y)
     {
-        if (!initialized || !grid.InBounds(x, y)) return;
-        int idx = grid.Index(x, y);
+        if (!TryGetIndex(x, y, out int idx)) return;
         grid.WriteR(idx, 255);
         grid.WriteB(idx, 0);
-        dissolve.Start(idx, DissolveTimer.Direction.Forward, config.dissolveDuration, config.refogDuration);
+        StartDissolve(idx, DissolveTimer.Direction.Forward);
     }
 
     /// <summary>
     /// 标记某格"在本帧视野内"。由 FogOfWarViewer 每帧调用：
     /// 命中的格 index 累加到 activeCellsThisFrame，待 LateUpdate 做差集决定淡入/淡出。
-    /// 自动检测帧切换，无需外部 Begin/End；零分配（HashSet 已预分配）。
+    /// activeCellsThisFrame 在每次 EndViewerFrame 末尾 Clear，下一帧自然以空集开始。
+    /// 零分配（HashSet 已预分配）。
     /// </summary>
     public void RevealCircle(Vector3 worldPos, float radius)
     {
         if (!initialized || radius <= 0f) return;
 
-        // 帧切换：本帧首次调用 RevealCircle 时打开新帧
-        // activeCellsThisFrame 已在上一次 EndViewerFrame 中 Clear
-        if (Time.frameCount != lastViewerFrameId)
-        {
-            lastViewerFrameId = Time.frameCount;
-        }
-
         float cs = Mathf.Max(0.0001f, config.cellSize);
         float ox = config.gridOrigin.x;
         float oy = config.gridOrigin.y;
-        int n = config.gridSize;
+        int hi = config.gridSize - 1;
 
-        // 包围盒（用格子坐标系），并裁剪到 [0, n-1]
-        int minX = Mathf.FloorToInt((worldPos.x - radius - ox) / cs);
-        int maxX = Mathf.FloorToInt((worldPos.x + radius - ox) / cs);
-        int minY = Mathf.FloorToInt((worldPos.y - radius - oy) / cs);
-        int maxY = Mathf.FloorToInt((worldPos.y + radius - oy) / cs);
-        if (minX < 0) minX = 0;
-        if (minY < 0) minY = 0;
-        if (maxX > n - 1) maxX = n - 1;
-        if (maxY > n - 1) maxY = n - 1;
+        // 包围盒（用格子坐标系），并裁剪到 [0, gridSize-1]
+        int minX = Mathf.Clamp(Mathf.FloorToInt((worldPos.x - radius - ox) / cs), 0, hi);
+        int maxX = Mathf.Clamp(Mathf.FloorToInt((worldPos.x + radius - ox) / cs), 0, hi);
+        int minY = Mathf.Clamp(Mathf.FloorToInt((worldPos.y - radius - oy) / cs), 0, hi);
+        int maxY = Mathf.Clamp(Mathf.FloorToInt((worldPos.y + radius - oy) / cs), 0, hi);
 
         float r2 = radius * radius;
         for (int y = minY; y <= maxY; y++)
@@ -181,12 +168,13 @@ public sealed class FogOfWarManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 手动开启新一帧的视野累加（一般无需调用：RevealCircle 内部检测帧号自动 Begin）。
+    /// 手动清空"本帧视野累加集合"。
+    /// 通常无需调用：EndViewerFrame 会在每帧 LateUpdate 末尾自动 Clear。
+    /// 仅在外部脚本想"丢弃本帧累加重新开始"时使用。
     /// </summary>
     public void BeginViewerFrame()
     {
         if (!initialized) return;
-        lastViewerFrameId = Time.frameCount;
         activeCellsThisFrame.Clear();
     }
 
@@ -198,9 +186,6 @@ public sealed class FogOfWarManager : MonoBehaviour
     {
         if (!initialized) return;
 
-        float fwd = config.dissolveDuration;
-        float bwd = config.refogDuration;
-
         // 退出格：上一帧有、本帧无 → 启动反向（回云）
         foreach (int idx in activeCellsLastFrame)
         {
@@ -210,7 +195,7 @@ public sealed class FogOfWarManager : MonoBehaviour
                 {
                     grid.WriteR(idx, 0);
                 }
-                dissolve.Start(idx, DissolveTimer.Direction.Backward, fwd, bwd);
+                StartDissolve(idx, DissolveTimer.Direction.Backward);
             }
         }
 
@@ -220,7 +205,7 @@ public sealed class FogOfWarManager : MonoBehaviour
             if (!activeCellsLastFrame.Contains(idx))
             {
                 grid.WriteR(idx, 255);
-                dissolve.Start(idx, DissolveTimer.Direction.Forward, fwd, bwd);
+                StartDissolve(idx, DissolveTimer.Direction.Forward);
             }
         }
 
@@ -237,13 +222,12 @@ public sealed class FogOfWarManager : MonoBehaviour
     /// </summary>
     public void Refog(int x, int y)
     {
-        if (!initialized || !grid.InBounds(x, y)) return;
-        int idx = grid.Index(x, y);
+        if (!TryGetIndex(x, y, out int idx)) return;
         if (config.clearUnlockOnRefog)
         {
             grid.WriteR(idx, 0);
         }
-        dissolve.Start(idx, DissolveTimer.Direction.Backward, config.dissolveDuration, config.refogDuration);
+        StartDissolve(idx, DissolveTimer.Direction.Backward);
     }
 
     /// <summary>
@@ -251,8 +235,8 @@ public sealed class FogOfWarManager : MonoBehaviour
     /// </summary>
     public bool IsUnlocked(int x, int y)
     {
-        if (!initialized || !grid.InBounds(x, y)) return false;
-        return grid.ReadR(grid.Index(x, y)) > 0;
+        if (!TryGetIndex(x, y, out int idx)) return false;
+        return grid.ReadR(idx) > 0;
     }
 
     /// <summary>
@@ -260,9 +244,8 @@ public sealed class FogOfWarManager : MonoBehaviour
     /// </summary>
     public void Select(int x, int y)
     {
-        if (!initialized || !grid.InBounds(x, y)) return;
+        if (!TryGetIndex(x, y, out int idx)) return;
         ClearSelection();
-        int idx = grid.Index(x, y);
         grid.WriteG(idx, 255);
         lastSelIdx = idx;
     }
@@ -319,6 +302,28 @@ public sealed class FogOfWarManager : MonoBehaviour
         // 每帧把 Config 全部字段推到 shader，实现 Inspector 拖动即时生效
         // 单 Renderer 的 SetVector/SetColor/SetFloat 是微秒级开销，可放心每帧调
         PushAllShaderParams();
+    }
+
+    /// <summary>
+    /// 已初始化 + 坐标在网格内 → 输出线性索引；否则返回 false（外部应直接 return）。
+    /// </summary>
+    private bool TryGetIndex(int x, int y, out int idx)
+    {
+        if (!initialized || !grid.InBounds(x, y))
+        {
+            idx = -1;
+            return false;
+        }
+        idx = grid.Index(x, y);
+        return true;
+    }
+
+    /// <summary>
+    /// 包装 dissolve.Start，统一从 config 读取 forward/backward 时长，避免多处重复。
+    /// </summary>
+    private void StartDissolve(int idx, DissolveTimer.Direction dir)
+    {
+        dissolve.Start(idx, dir, config.dissolveDuration, config.refogDuration);
     }
 
     /// <summary>
