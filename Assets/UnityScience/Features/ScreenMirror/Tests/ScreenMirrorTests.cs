@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 /// <summary>
 /// ScreenMirror EditMode 测试：降采样尺寸计算 + 注册表去重。
@@ -39,5 +40,40 @@ public class ScreenMirrorTests
             out int w, out int h);
         Assert.AreEqual(1, w);
         Assert.AreEqual(1, h);
+    }
+
+    [SetUp]
+    public void ClearRegistry()
+    {
+        ScreenMirrorRegistry.Surfaces.Clear();
+    }
+
+    [Test]
+    public void Registry_RegisterNull_Ignored()
+    {
+        ScreenMirrorRegistry.Register(null);
+        Assert.AreEqual(0, ScreenMirrorRegistry.Count);
+    }
+
+    [Test]
+    public void Registry_StartsEmpty()
+    {
+        Assert.AreEqual(0, ScreenMirrorRegistry.Count);
+    }
+
+    [Test]
+    public void Registry_ComponentRegistersOnEnable_AndDedupes()
+    {
+        var go = new GameObject("MirrorTest");
+        var surface = go.AddComponent<ScreenMirrorSurface>(); // OnEnable 自动注册一次
+        Assert.AreEqual(1, ScreenMirrorRegistry.Count);
+
+        ScreenMirrorRegistry.Register(surface);               // 重复注册被去重
+        Assert.AreEqual(1, ScreenMirrorRegistry.Count);
+
+        ScreenMirrorRegistry.Unregister(surface);
+        Assert.AreEqual(0, ScreenMirrorRegistry.Count);
+
+        Object.DestroyImmediate(go);
     }
 }
