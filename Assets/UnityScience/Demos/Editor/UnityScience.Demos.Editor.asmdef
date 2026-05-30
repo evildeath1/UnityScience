@@ -9,7 +9,8 @@
         "UnityScience.SDFFrameBlend",
         "UnityScience.DynamicAvoidance",
         "UnityScience.FogOfWar",
-        "UnityScience.FogOfWar.Editor"
+        "UnityScience.FogOfWar.Editor",
+        "UnityScience.ScreenMirror"
     ],
     "includePlatforms": [
         "Editor"

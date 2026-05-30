@@ -7,7 +7,8 @@
         "UnityScience.SpineGPUAnimation",
         "UnityScience.SDFFrameBlend",
         "UnityScience.DynamicAvoidance",
-        "UnityScience.FogOfWar"
+        "UnityScience.FogOfWar",
+        "UnityScience.ScreenMirror"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

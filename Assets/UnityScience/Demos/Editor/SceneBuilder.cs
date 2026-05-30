@@ -325,6 +325,133 @@ public static class SceneBuilder
     //  辅助方法
     // =========================================================
 
+    // =========================================================
+    //  ScreenMirror 屏幕抓取镜面演示场景
+    // =========================================================
+    [MenuItem("Tools/UnityScience/Scene Builder/Screen Mirror 镜面 (Screen-grab Mirror)")]
+    public static void BuildScreenMirrorScene()
+    {
+        var scene = CreateCleanScene("ScreenMirrorDemo");
+
+        // 透视相机（镜面需要 3D 视角才直观）
+        var camGo = new GameObject("Main Camera");
+        camGo.tag = "MainCamera";
+        SceneManager.MoveGameObjectToScene(camGo, scene);
+        var cam = camGo.AddComponent<Camera>();
+        cam.orthographic = false;
+        cam.fieldOfView = 60f;
+        cam.transform.position = new Vector3(0f, 2.5f, -7f);
+        cam.transform.rotation = Quaternion.Euler(12f, 0f, 0f);
+        cam.backgroundColor = new Color(0.1f, 0.1f, 0.12f, 1f);
+        cam.clearFlags = CameraClearFlags.SolidColor;
+
+        // 方向光
+        var lightGo = new GameObject("Directional Light");
+        SceneManager.MoveGameObjectToScene(lightGo, scene);
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Directional;
+        lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+
+        // 地面
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        SceneManager.MoveGameObjectToScene(floor, scene);
+        floor.name = "Floor";
+        floor.transform.position = new Vector3(0f, -1f, 0f);
+
+        // 旋转 Cube 群（给镜面提供动态内容）
+        var spinners = new System.Collections.Generic.List<Transform>();
+        Color[] cols = { Color.red, Color.green, Color.cyan, Color.yellow };
+        var litShader = Shader.Find("Universal Render Pipeline/Lit");
+        for (int i = 0; i < 4; i++)
+        {
+            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            SceneManager.MoveGameObjectToScene(cube, scene);
+            cube.name = $"Spinner_{i}";
+            cube.transform.position = new Vector3(-3f + i * 2f, 0f, 1.5f);
+            if (litShader != null)
+            {
+                var m = new Material(litShader);
+                m.color = cols[i];
+                cube.GetComponent<Renderer>().sharedMaterial = m;
+            }
+            spinners.Add(cube.transform);
+        }
+
+        // 镜面材质
+        var mirrorShader = Shader.Find("UnityScience/ScreenMirror");
+        Material mirrorMat = null;
+        if (mirrorShader != null)
+            mirrorMat = new Material(mirrorShader) { name = "ScreenMirror" };
+        else
+            Debug.LogWarning("[SceneBuilder] 找不到 Shader UnityScience/ScreenMirror，镜面将使用默认材质。");
+
+        // 镜面 Quad（竖直，置于物体后方，FlipBlend=1 像镜子）
+        var mirrorQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        SceneManager.MoveGameObjectToScene(mirrorQuad, scene);
+        mirrorQuad.name = "MirrorQuad";
+        mirrorQuad.transform.position = new Vector3(0f, 0.5f, 3.5f);
+        mirrorQuad.transform.localScale = new Vector3(5f, 3f, 1f);
+        if (mirrorMat != null) mirrorQuad.GetComponent<Renderer>().sharedMaterial = mirrorMat;
+        var quadSurface = mirrorQuad.AddComponent<ScreenMirrorSurface>();
+        quadSurface.flipBlend = 1f;
+        quadSurface.tint = Color.white;
+
+        // 镜面球
+        var mirrorSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        SceneManager.MoveGameObjectToScene(mirrorSphere, scene);
+        mirrorSphere.name = "MirrorSphere";
+        mirrorSphere.transform.position = new Vector3(3.5f, 0.2f, 0.5f);
+        if (mirrorMat != null) mirrorSphere.GetComponent<Renderer>().sharedMaterial = mirrorMat;
+        mirrorSphere.AddComponent<ScreenMirrorSurface>();
+
+        // 演示控制器
+        var ctrlGo = new GameObject("ScreenMirrorDemoController");
+        SceneManager.MoveGameObjectToScene(ctrlGo, scene);
+        var ctrl = ctrlGo.AddComponent<ScreenMirrorDemoController>();
+        ctrl.spinners = spinners.ToArray();
+        ctrl.mirror = quadSurface;
+
+        WarnIfScreenMirrorRendererFeatureMissing();
+        FinishScene(scene, "ScreenMirrorDemo");
+    }
+
+    private static void WarnIfScreenMirrorRendererFeatureMissing()
+    {
+        bool found = false;
+        string[] guids = AssetDatabase.FindAssets("t:ScriptableRendererData");
+        foreach (var guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.ScriptableObject>(path);
+            if (asset == null) continue;
+            var so = new SerializedObject(asset);
+            var features = so.FindProperty("m_RendererFeatures");
+            if (features == null || !features.isArray) continue;
+            for (int i = 0; i < features.arraySize; i++)
+            {
+                var elem = features.GetArrayElementAtIndex(i);
+                if (elem == null || elem.objectReferenceValue == null) continue;
+                if (elem.objectReferenceValue.GetType().Name == "ScreenMirrorRendererFeature")
+                {
+                    found = true;
+                    break;
+                }
+            }
+            if (found) break;
+        }
+
+        if (!found)
+        {
+            EditorUtility.DisplayDialog(
+                "ScreenMirror 需要 RendererFeature 注册",
+                "ScreenMirrorDemo 场景已创建，但当前项目的 URP RendererData 上未检测到 ScreenMirrorRendererFeature。\n\n" +
+                "缺失 Feature 时不会抓屏，镜面将显示为空/默认色。\n\n" +
+                "请在 Project 中定位 UniversalRendererData 资产 → Inspector → Add Renderer Feature → Screen Mirror Renderer Feature。",
+                "好的");
+            Debug.LogWarning("[SceneBuilder] ScreenMirrorDemo 缺少 ScreenMirrorRendererFeature 注册，镜面不会显示。请在 URP RendererData 上 Add Renderer Feature。");
+        }
+    }
+
     private static Scene CreateCleanScene(string name)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
