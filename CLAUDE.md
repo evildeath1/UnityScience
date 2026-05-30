@@ -75,6 +75,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | **ParticleToSpriteSheet** | `ParticleToSpriteSheetWindow` | — | 纯 Editor，依赖 `SDFGenerator` |
 | **DynamicAvoidance** | `AvoidanceManager`, `OrcaSolver`, `FlowFieldBaker`, `FlowFieldCache` | `IAgentProvider`, `IObstacleProvider`, `IGoalSource` | 流场 + ORCA，2D 俯视，WebGL 1000-2000 agent |
 | **FogOfWar** | `FogOfWarManager`, `FogGrid`, `DissolveTimer`, `GridPicker` | — | SLG 大地图迷雾：RGB Mask 分工（R=解锁/G=选中/B=溶解）+ 双向流动云 + 投影 Pass，WebGL 兼容 |
+| **ScreenMirror** | `ScreenMirrorRegistry`, `ScreenMirrorSurface`, `ScreenMirrorCapturePass`, `ScreenMirrorRendererFeature` | — | 屏幕抓取镜面：URP RendererFeature 在可配置阶段降采样抓 cameraColor 成全局纹理，镜面 Shader 屏幕空间 UV 采样（UV 偏移 + 水平镜像插值 + 法线流动扭曲），WebGL 兼容；URP 接入位于 `Features/ScreenMirror/URP/`（需手动注册 `ScreenMirrorRendererFeature`） |
 
 ## Demos 装配层
 
@@ -189,6 +190,8 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.Light2D.URP`*（references 含 URP，例外）* | `Features/Light2D/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.Light2D` 的 references 为空 |
 | `UnityScience.DynamicAvoidance` | `Features/DynamicAvoidance/Runtime/` |
 | `UnityScience.FogOfWar` | `Features/FogOfWar/Runtime/` |
+| `UnityScience.ScreenMirror` | `Features/ScreenMirror/Runtime/` |
+| `UnityScience.ScreenMirror.URP`*（references 含 URP，例外）* | `Features/ScreenMirror/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.ScreenMirror` 的 references 为空 |
 | `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
 ### Editor
@@ -201,6 +204,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.Demos.Editor` | `UnityScience.Demos` + 4 个含 Runtime 的 Feature（EntityFramework、Light2D、SpineGPUAnimation、SDFFrameBlend） |
 | `UnityScience.DynamicAvoidance.Editor` | `UnityScience.DynamicAvoidance` |
 | `UnityScience.FogOfWar.Editor` | `UnityScience.FogOfWar` |
+| `UnityScience.ScreenMirror.Editor` | `UnityScience.ScreenMirror` |
 
 ### Tests（全部仅 Editor + TestAssemblies）
 
