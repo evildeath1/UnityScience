@@ -33,7 +33,7 @@ public class ScreenMirrorDemoController : MonoBehaviour
         mirror.flipBlend = GUILayout.HorizontalSlider(mirror.flipBlend, 0f, 1f);
         GUILayout.Label($"DistortStrength（扭曲）: {mirror.distortStrength:F2}");
         mirror.distortStrength = GUILayout.HorizontalSlider(mirror.distortStrength, 0f, 20f);
-        mirror.Apply();
+        if (GUI.changed) mirror.Apply();   // 仅在滑块变化时刷新 MPB，避免每帧空转重建
         GUILayout.EndArea();
     }
 }
