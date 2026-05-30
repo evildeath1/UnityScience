@@ -103,11 +103,10 @@ public static class SceneBuilder
         WarnIfLight2DRendererFeatureMissing();
     }
 
-    private static void WarnIfLight2DRendererFeatureMissing()
+    // 扫描工程内所有 ScriptableRendererData（UniversalRendererData / Renderer2DData 都序列化 m_RendererFeatures），
+    // 判断是否已注册指定类型名的 RendererFeature。供各 demo 的「缺失 Feature 警告」复用，避免逐 Feature 重复同一段反射扫描。
+    private static bool IsRendererFeatureRegistered(string featureTypeName)
     {
-        bool found = false;
-        // ScriptableRendererData 的子类（UniversalRendererData / Renderer2DData）都序列化 m_RendererFeatures，
-        // 用类型 search 一次性覆盖所有 URP renderer 资产。
         string[] guids = AssetDatabase.FindAssets("t:ScriptableRendererData");
         foreach (var guid in guids)
         {
@@ -121,25 +120,24 @@ public static class SceneBuilder
             {
                 var elem = features.GetArrayElementAtIndex(i);
                 if (elem == null || elem.objectReferenceValue == null) continue;
-                if (elem.objectReferenceValue.GetType().Name == "Light2DRendererFeature")
-                {
-                    found = true;
-                    break;
-                }
+                if (elem.objectReferenceValue.GetType().Name == featureTypeName)
+                    return true;
             }
-            if (found) break;
         }
+        return false;
+    }
 
-        if (!found)
-        {
-            EditorUtility.DisplayDialog(
-                "Light2D 需要 RendererFeature 注册",
-                "Light2DDemo 场景已创建，但当前项目的 URP RendererData 上未检测到 Light2DRendererFeature。\n\n" +
-                "由于 Composite 阶段挪到 URP RenderPass（AfterRenderingOpaques），缺失 Feature 时光照系统会静默不显示。\n\n" +
-                "请在 Project 中定位 UniversalRendererData / Renderer2DData 资产 → Inspector → Add Renderer Feature → Light2D Renderer Feature。",
-                "好的");
-            Debug.LogWarning("[SceneBuilder] Light2DDemo 缺少 Light2DRendererFeature 注册，光照不会显示。请在 URP RendererData 上 Add Renderer Feature。");
-        }
+    private static void WarnIfLight2DRendererFeatureMissing()
+    {
+        if (IsRendererFeatureRegistered("Light2DRendererFeature")) return;
+
+        EditorUtility.DisplayDialog(
+            "Light2D 需要 RendererFeature 注册",
+            "Light2DDemo 场景已创建，但当前项目的 URP RendererData 上未检测到 Light2DRendererFeature。\n\n" +
+            "由于 Composite 阶段挪到 URP RenderPass（AfterRenderingOpaques），缺失 Feature 时光照系统会静默不显示。\n\n" +
+            "请在 Project 中定位 UniversalRendererData / Renderer2DData 资产 → Inspector → Add Renderer Feature → Light2D Renderer Feature。",
+            "好的");
+        Debug.LogWarning("[SceneBuilder] Light2DDemo 缺少 Light2DRendererFeature 注册，光照不会显示。请在 URP RendererData 上 Add Renderer Feature。");
     }
 
     // =========================================================
@@ -418,39 +416,123 @@ public static class SceneBuilder
 
     private static void WarnIfScreenMirrorRendererFeatureMissing()
     {
-        bool found = false;
-        string[] guids = AssetDatabase.FindAssets("t:ScriptableRendererData");
-        foreach (var guid in guids)
+        if (IsRendererFeatureRegistered("ScreenMirrorRendererFeature")) return;
+
+        EditorUtility.DisplayDialog(
+            "ScreenMirror 需要 RendererFeature 注册",
+            "ScreenMirrorDemo 场景已创建，但当前项目的 URP RendererData 上未检测到 ScreenMirrorRendererFeature。\n\n" +
+            "缺失 Feature 时不会抓屏，镜面将显示为空/默认色。\n\n" +
+            "请在 Project 中定位 UniversalRendererData 资产 → Inspector → Add Renderer Feature → Screen Mirror Renderer Feature。",
+            "好的");
+        Debug.LogWarning("[SceneBuilder] ScreenMirrorDemo 缺少 ScreenMirrorRendererFeature 注册，镜面不会显示。请在 URP RendererData 上 Add Renderer Feature。");
+    }
+
+    // =========================================================
+    //  RainWeather 2D 雨水天气演示场景
+    // =========================================================
+    [MenuItem("Tools/UnityScience/Scene Builder/RainWeather 雨水天气 (2D Rain Weather)")]
+    public static void BuildRainWeatherScene()
+    {
+        var scene = CreateCleanScene("RainWeatherDemo");
+
+        // 1) 前置资源：缺贴图/Config 就走 RainTextureGenerator 生成 + 回填
+        string cfgPath = $"{ConfigDir}/RainWeatherConfig.asset";
+        var cfg = AssetDatabase.LoadAssetAtPath<RainWeatherConfig>(cfgPath);
+        if (cfg == null || cfg.rainTex == null || cfg.noiseTex == null)
         {
-            string path = AssetDatabase.GUIDToAssetPath(guid);
-            var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.ScriptableObject>(path);
-            if (asset == null) continue;
-            var so = new SerializedObject(asset);
-            var features = so.FindProperty("m_RendererFeatures");
-            if (features == null || !features.isArray) continue;
-            for (int i = 0; i < features.arraySize; i++)
-            {
-                var elem = features.GetArrayElementAtIndex(i);
-                if (elem == null || elem.objectReferenceValue == null) continue;
-                if (elem.objectReferenceValue.GetType().Name == "ScreenMirrorRendererFeature")
-                {
-                    found = true;
-                    break;
-                }
-            }
-            if (found) break;
+            RainTextureGenerator.Generate();
+            cfg = AssetDatabase.LoadAssetAtPath<RainWeatherConfig>(cfgPath);
         }
 
-        if (!found)
+        // 2) 俯视正交相机
+        var cam = CreateCamera(scene, 6f);
+        cam.backgroundColor = new Color(0.12f, 0.14f, 0.18f, 1f);
+
+        // 3) 方向光（让 Lit 方块有明暗，折射/压暗更明显）
+        var lightGo = new GameObject("Directional Light");
+        SceneManager.MoveGameObjectToScene(lightGo, scene);
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Directional;
+        lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+
+        // 4) 地面涟漪 Quad（z=1，置于内容后方）
+        var groundShader = Shader.Find("UnityScience/RainGround");
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        SceneManager.MoveGameObjectToScene(ground, scene);
+        ground.name = "RainGround";
+        ground.transform.position = new Vector3(0f, 0f, 1f);
+        ground.transform.localScale = new Vector3(40f, 40f, 1f);
+        if (groundShader != null)
         {
-            EditorUtility.DisplayDialog(
-                "ScreenMirror 需要 RendererFeature 注册",
-                "ScreenMirrorDemo 场景已创建，但当前项目的 URP RendererData 上未检测到 ScreenMirrorRendererFeature。\n\n" +
-                "缺失 Feature 时不会抓屏，镜面将显示为空/默认色。\n\n" +
-                "请在 Project 中定位 UniversalRendererData 资产 → Inspector → Add Renderer Feature → Screen Mirror Renderer Feature。",
-                "好的");
-            Debug.LogWarning("[SceneBuilder] ScreenMirrorDemo 缺少 ScreenMirrorRendererFeature 注册，镜面不会显示。请在 URP RendererData 上 Add Renderer Feature。");
+            // 持久化材质到 Configs，避免非资产 Material 随场景 inline 膨胀/丢失（与 FogOfWar demo 一致）
+            string groundMatPath = $"{ConfigDir}/RainGround.mat";
+            var groundMat = AssetDatabase.LoadAssetAtPath<Material>(groundMatPath);
+            if (groundMat == null)
+            {
+                EnsureDirectory(ConfigDir);
+                groundMat = new Material(groundShader) { name = "RainGround" };
+                AssetDatabase.CreateAsset(groundMat, groundMatPath);
+            }
+            else
+            {
+                groundMat.shader = groundShader;
+            }
+            ground.GetComponent<Renderer>().sharedMaterial = groundMat;
         }
+        else
+        {
+            Debug.LogWarning("[SceneBuilder] 找不到 Shader UnityScience/RainGround，地面涟漪将不显示。");
+        }
+        var groundSurface = ground.AddComponent<RainGroundSurface>();
+        groundSurface.config = cfg;
+        groundSurface.Apply();
+
+        // 5) 彩色方块群（给折射/压暗提供可见内容）
+        Color[] cols = { Color.red, Color.green, Color.cyan, Color.yellow, Color.magenta, Color.white };
+        var litShader = Shader.Find("Universal Render Pipeline/Lit");
+        for (int i = 0; i < cols.Length; i++)
+        {
+            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            SceneManager.MoveGameObjectToScene(cube, scene);
+            cube.name = $"Content_{i}";
+            float angle = i / (float)cols.Length * Mathf.PI * 2f;
+            cube.transform.position = new Vector3(Mathf.Cos(angle) * 3f, Mathf.Sin(angle) * 2f, 0f);
+            cube.transform.localScale = Vector3.one * 1.2f;
+            if (litShader != null)
+            {
+                var m = new Material(litShader);
+                m.color = cols[i];
+                cube.GetComponent<Renderer>().sharedMaterial = m;
+            }
+        }
+
+        // 6) 天气控制器 + 演示控制器
+        var ctrlGo = new GameObject("RainWeatherController");
+        SceneManager.MoveGameObjectToScene(ctrlGo, scene);
+        var ctrl = ctrlGo.AddComponent<RainWeatherController>();
+        ctrl.config = cfg;
+
+        var demoGo = new GameObject("RainWeatherDemoController");
+        SceneManager.MoveGameObjectToScene(demoGo, scene);
+        var demo = demoGo.AddComponent<RainWeatherDemoController>();
+        demo.controller = ctrl;
+
+        WarnIfRainWeatherRendererFeatureMissing();
+        FinishScene(scene, "RainWeatherDemo");
+        Debug.Log("[SceneBuilder] RainWeatherDemo 已生成：拖 OnGUI 滑条调雨势，点「触发雷电」。需先在 URP RendererData 添加 RainWeatherRendererFeature。");
+    }
+
+    private static void WarnIfRainWeatherRendererFeatureMissing()
+    {
+        if (IsRendererFeatureRegistered("RainWeatherRendererFeature")) return;
+
+        EditorUtility.DisplayDialog(
+            "RainWeather 需要 RendererFeature 注册",
+            "RainWeatherDemo 场景已创建，但当前项目的 URP RendererData 上未检测到 RainWeatherRendererFeature。\n\n" +
+            "缺失 Feature 时全屏雨效（雨丝/水珠/折射/压暗/雷电）不会显示。\n\n" +
+            "请在 Project 中定位 UniversalRendererData 资产 → Inspector → Add Renderer Feature → RainWeather Renderer Feature。",
+            "好的");
+        Debug.LogWarning("[SceneBuilder] RainWeatherDemo 缺少 RainWeatherRendererFeature 注册，全屏雨效不会显示。请在 URP RendererData 上 Add Renderer Feature。");
     }
 
     private static Scene CreateCleanScene(string name)

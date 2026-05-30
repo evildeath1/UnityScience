@@ -76,6 +76,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | **DynamicAvoidance** | `AvoidanceManager`, `OrcaSolver`, `FlowFieldBaker`, `FlowFieldCache` | `IAgentProvider`, `IObstacleProvider`, `IGoalSource` | 流场 + ORCA，2D 俯视，WebGL 1000-2000 agent |
 | **FogOfWar** | `FogOfWarManager`, `FogGrid`, `DissolveTimer`, `GridPicker` | — | SLG 大地图迷雾：RGB Mask 分工（R=解锁/G=选中/B=溶解）+ 双向流动云 + 投影 Pass，WebGL 兼容 |
 | **ScreenMirror** | `ScreenMirrorRegistry`, `ScreenMirrorSurface`, `ScreenMirrorCapturePass`, `ScreenMirrorRendererFeature` | — | 屏幕抓取镜面：URP RendererFeature 在可配置阶段降采样抓 cameraColor 成全局纹理，镜面 Shader 屏幕空间 UV 采样（UV 偏移 + 水平镜像插值 + 法线流动扭曲），WebGL 兼容；URP 接入位于 `Features/ScreenMirror/URP/`（需手动注册 `ScreenMirrorRendererFeature`） |
+| **RainWeather** | `RainWeatherController`, `RainWeatherRegistry`, `RainWeatherConfig`, `RainGroundSurface`, `RainWeatherComposePass`, `RainWeatherRendererFeature` | — | 2D 雨水天气：全屏 URP 后处理（多层 UV 雨丝 + 镜头水珠折射 + 湿润压暗 + 雷电闪白，cmd.Blit 两次过中转 RT 折射场景）+ 世界空间地面涟漪/积水（`RainGround` shader），晴↔暴雨强度过渡（`SetWeather`），WebGL 兼容；URP 接入位于 `Features/RainWeather/URP/`（需手动注册 `RainWeatherRendererFeature`） |
 
 ## Demos 装配层
 
@@ -90,6 +91,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 - `EntityAgentAdapter.cs` — 实现 `IAgentProvider`，从 EntityManager SoA 读位置/速度，将 ORCA 输出速度写回。
 - `TilemapObstacleAdapter.cs` — 实现 `IObstacleProvider`，提供静态遮挡 cell mask。
 - `GoalDispatcher.cs` — 实现 `IGoalSource`，提供目标点映射。
+- `RainWeatherDemoController.cs` — RainWeather 演示控制器，OnGUI 滑条调雨势强度 + 触发雷电按钮。
 - `Editor/SceneBuilder.cs` — `Tools > UnityScience > Scene Builder` 一键生成各演示场景。
 
 ## 命名空间
@@ -192,6 +194,8 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.FogOfWar` | `Features/FogOfWar/Runtime/` |
 | `UnityScience.ScreenMirror` | `Features/ScreenMirror/Runtime/` |
 | `UnityScience.ScreenMirror.URP`*（references 含 URP，例外）* | `Features/ScreenMirror/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.ScreenMirror` 的 references 为空 |
+| `UnityScience.RainWeather` | `Features/RainWeather/Runtime/` |
+| `UnityScience.RainWeather.URP`*（references 含 URP，例外）* | `Features/RainWeather/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.RainWeather` 的 references 为空 |
 | `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
 ### Editor
@@ -205,6 +209,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.DynamicAvoidance.Editor` | `UnityScience.DynamicAvoidance` |
 | `UnityScience.FogOfWar.Editor` | `UnityScience.FogOfWar` |
 | `UnityScience.ScreenMirror.Editor` | `UnityScience.ScreenMirror` |
+| `UnityScience.RainWeather.Editor` | `UnityScience.RainWeather` |
 
 ### Tests（全部仅 Editor + TestAssemblies）
 

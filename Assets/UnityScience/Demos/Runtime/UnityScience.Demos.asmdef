@@ -8,7 +8,8 @@
         "UnityScience.SDFFrameBlend",
         "UnityScience.DynamicAvoidance",
         "UnityScience.FogOfWar",
-        "UnityScience.ScreenMirror"
+        "UnityScience.ScreenMirror",
+        "UnityScience.RainWeather"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

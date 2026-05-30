@@ -10,7 +10,9 @@
         "UnityScience.DynamicAvoidance",
         "UnityScience.FogOfWar",
         "UnityScience.FogOfWar.Editor",
-        "UnityScience.ScreenMirror"
+        "UnityScience.ScreenMirror",
+        "UnityScience.RainWeather",
+        "UnityScience.RainWeather.Editor"
     ],
     "includePlatforms": [
         "Editor"
