@@ -395,6 +395,7 @@ public static class SceneBuilder
         var quadSurface = mirrorQuad.AddComponent<ScreenMirrorSurface>();
         quadSurface.flipBlend = 1f;
         quadSurface.tint = Color.white;
+        quadSurface.Apply();   // 改了字段后刷新 MPB，否则编辑器预览仍是 OnEnable 时的默认值
 
         // 镜面球
         var mirrorSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);

@@ -67,10 +67,11 @@ public class ScreenMirrorSurface : MonoBehaviour
         if (mpb == null) mpb = new MaterialPropertyBlock();
 
         cachedRenderer.GetPropertyBlock(mpb);
-        mpb.SetVector(IdUVOffset, uvOffset);
+        // 显式包成 Vector4(SetVector 仅接受 Vector4),避免依赖 Vector2→Vector4 隐式转换
+        mpb.SetVector(IdUVOffset, new Vector4(uvOffset.x, uvOffset.y, 0f, 0f));
         mpb.SetFloat(IdFlipBlend, flipBlend);
         mpb.SetFloat(IdDistortStrength, distortStrength);
-        mpb.SetVector(IdFlowSpeed, flowSpeed);
+        mpb.SetVector(IdFlowSpeed, new Vector4(flowSpeed.x, flowSpeed.y, 0f, 0f));
         if (normalMap != null) mpb.SetTexture(IdNormalMap, normalMap);
         mpb.SetColor(IdTint, tint);
         cachedRenderer.SetPropertyBlock(mpb);

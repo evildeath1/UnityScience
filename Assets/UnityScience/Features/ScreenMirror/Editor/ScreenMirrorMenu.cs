@@ -38,7 +38,10 @@ public static class ScreenMirrorMenu
     private static Material GetOrCreateMaterial(Shader shader)
     {
         if (!AssetDatabase.IsValidFolder(MaterialDir))
+        {
             System.IO.Directory.CreateDirectory(MaterialDir);
+            AssetDatabase.Refresh();   // 让 AssetDatabase 感知到新建文件夹，否则 CreateAsset 会失败
+        }
         string path = $"{MaterialDir}/ScreenMirror.mat";
         var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (existing != null) return existing;
