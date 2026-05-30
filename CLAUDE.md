@@ -10,7 +10,7 @@ UnityScience 是基于 Unity 2022.3.10f1 LTS + URP 14.0.8 的 **功能合集仓�
 
 ```
 Assets/UnityScience/
-├── Features/                       # 7 个功能模块，每个独立
+├── Features/                       # 10 个功能模块，每个独立
 │   ├── EntityFramework/            # ECS 实体池 + 碰撞 + GPU 批渲染
 │   ├── Light2D/                    # 2D 点光源 + 软阴影
 │   ├── SpineGPUAnimation/          # Spine 骨骼烘焙 + GPU 蒙皮
