@@ -43,6 +43,8 @@ Shader "UnityScience/RainWeather"
             HLSLPROGRAM
             #pragma vertex   vert
             #pragma fragment frag
+            // 画质档（由 RainWeatherController 按平台切换；无关键字=High）
+            #pragma multi_compile_local _ RAIN_QUALITY_MEDIUM RAIN_QUALITY_LOW
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "RainWeatherCommon.hlsl"
@@ -85,14 +87,18 @@ Shader "UnityScience/RainWeather"
                 return o;
             }
 
-            // 单层雨丝：纵向滚动 + 噪声横扰 + 风向倾角
-            float RainLayer(float2 uv, float4 layer, float t)
+            // 单层雨丝：纵向滚动 + 噪声横扰 + 风向倾角。
+            // useJitter 传字面量常量 → false 时编译期裁掉 _NoiseTex 采样（远层省一次纹理采样）。
+            float RainLayer(float2 uv, float4 layer, float t, bool useJitter)
             {
                 float2 luv = uv * layer.xy;
                 luv.x += _WindTilt.x * luv.y;                         // 风向倾角
                 luv.y -= t * layer.w;                                 // 下落（uv.y 减 → 向下流）
-                float jitter = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, luv * 0.1 + float2(0.0, t * 0.05)).r;
-                luv.x += (jitter - 0.5) * _WindTilt.y;                // 横向抖动
+                if (useJitter)
+                {
+                    float jitter = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, luv * 0.1 + float2(0.0, t * 0.05)).r;
+                    luv.x += (jitter - 0.5) * _WindTilt.y;            // 横向抖动
+                }
                 return SAMPLE_TEXTURE2D(_RainTex, sampler_RainTex, luv).r;
             }
 
@@ -112,6 +118,8 @@ Shader "UnityScience/RainWeather"
             #define DROP_L2_DENSITY    1.7     // 第二层相对密度倍率
             #define DROP_L2_SPEED      1.3     // 第二层相对速度倍率
             #define DROP_L2_UVOFFSET   7.31    // 第二层 UV 偏移（错开网格）
+            #define DROP_L2_LO         0.45    // 第二层水珠淡入起点（雨势）
+            #define DROP_L2_HI         0.60    // 第二层水珠淡入终点（雨势）
 
             // 单格水珠贡献：cid=格坐标，lf=邻域局部坐标，R=屏幕半径(换算到 cell 单位)。
             // 返回 xy=折射偏移（指向水珠中心），z=水珠遮罩（用于高光）；空格/淡出时权重 w 为 0。
@@ -151,6 +159,18 @@ Shader "UnityScience/RainWeather"
                 // 屏幕空间半径换算回 cell 单位（loop 不变量）：density 在屏幕投影时约掉 → 大小与密度无关
                 float R = _DropletSize * density;
                 float3 acc = float3(0.0, 0.0, 0.0);                  // xy=offset z=mask
+            #if defined(RAIN_QUALITY_MEDIUM) || defined(RAIN_QUALITY_LOW)
+                // 2x2 象限：只采样朝向最近邻的 4 格，邻域采样减半
+                float2 s = float2(f.x >= 0.0 ? 1.0 : -1.0, f.y >= 0.0 ? 1.0 : -1.0);
+                float2 offs[4] = { float2(0.0, 0.0), float2(s.x, 0.0), float2(0.0, s.y), float2(s.x, s.y) };
+                [unroll] for (int i = 0; i < 4; i++)
+                {
+                    float3 d = DropCell(id + offs[i], f - offs[i], R, t);
+                    acc.xy += d.xy;
+                    acc.z   = max(acc.z, d.z);
+                }
+            #else
+                // High：3x3 全邻域，水珠跨格不裁切
                 [unroll] for (int oy = -1; oy <= 1; oy++)
                 [unroll] for (int ox = -1; ox <= 1; ox++)
                 {
@@ -159,6 +179,7 @@ Shader "UnityScience/RainWeather"
                     acc.xy += d.xy;
                     acc.z   = max(acc.z, d.z);
                 }
+            #endif
                 return acc;
             }
 
@@ -167,10 +188,24 @@ Shader "UnityScience/RainWeather"
             float2 Droplets(float2 uv, float aspect, float t, out float mask)
             {
                 float2 aspUV = uv * float2(aspect, 1.0);
-                float3 a = DropLayer(aspUV,                    _DropletDensity,                t);
-                float3 b = DropLayer(aspUV + DROP_L2_UVOFFSET, _DropletDensity * DROP_L2_DENSITY, t * DROP_L2_SPEED);
-                mask = saturate(a.z + b.z);
-                return a.xy + b.xy;
+                float3 a = DropLayer(aspUV, _DropletDensity, t);
+            #if defined(RAIN_QUALITY_LOW)
+                // Low：恒单层水珠
+                mask = saturate(a.z);
+                return a.xy;
+            #else
+                // High/Medium：暴雨时叠加第二层，低雨势省略（按强度，阈值附近平滑淡入避免突跳）
+                UNITY_BRANCH
+                if (_RainIntensity >= DROP_L2_LO)
+                {
+                    float l2 = smoothstep(DROP_L2_LO, DROP_L2_HI, _RainIntensity);
+                    float3 b = DropLayer(aspUV + DROP_L2_UVOFFSET, _DropletDensity * DROP_L2_DENSITY, t * DROP_L2_SPEED);
+                    mask = saturate(a.z + b.z * l2);
+                    return a.xy + b.xy * l2;
+                }
+                mask = saturate(a.z);
+                return a.xy;
+            #endif
             }
 
             half4 frag(Varyings input) : SV_Target
@@ -183,10 +218,15 @@ Shader "UnityScience/RainWeather"
                 float dropMask;
                 float2 off = Droplets(uv, aspect, t, dropMask) * _RefractStrength * _RainIntensity;
 
-                // 雨丝（多层景深）
-                float rain = RainLayer(uv, _Layer1, t)
-                           + RainLayer(uv, _Layer2, t) * 0.7
-                           + RainLayer(uv, _Layer3, t) * 0.5;
+                // 雨丝（多层景深）：L1 恒抖动；L2 仅 High 抖动；L3 恒不抖动（远层省噪声采样）
+            #if defined(RAIN_QUALITY_MEDIUM) || defined(RAIN_QUALITY_LOW)
+                bool jitL2 = false;
+            #else
+                bool jitL2 = true;
+            #endif
+                float rain = RainLayer(uv, _Layer1, t, true)
+                           + RainLayer(uv, _Layer2, t, jitL2) * 0.7
+                           + RainLayer(uv, _Layer3, t, false) * 0.5;
                 rain = saturate(rain) * _RainIntensity;
                 off.x += (rain - 0.3) * 0.004 * _RainIntensity;       // 雨丝带来轻微竖直折射
 

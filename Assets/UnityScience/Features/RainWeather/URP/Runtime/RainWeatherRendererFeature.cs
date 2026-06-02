@@ -24,6 +24,8 @@ public class RainWeatherRendererFeature : ScriptableRendererFeature
         // 无活跃控制器 / 无材质 → 零开销
         if (RainWeatherRegistry.Count == 0) return;
         if (RainWeatherRegistry.ActiveMaterial == null) return;
+        // 晴天（强度≈0）跳过整个 Pass → 无 Blit、无 shader，零 GPU 开销
+        if (RainWeatherRegistry.ActiveIntensity <= 0.001f) return;
         // 只在 Game 相机执行，避免 SceneView/Preview 视角错位
         if (renderingData.cameraData.cameraType != CameraType.Game) return;
 

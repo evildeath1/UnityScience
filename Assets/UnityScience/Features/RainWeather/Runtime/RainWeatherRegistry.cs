@@ -17,6 +17,9 @@ public static class RainWeatherRegistry
     /// <summary>当前活跃控制器的全屏雨材质；无则 null。供 RenderPass 取用。</summary>
     public static Material ActiveMaterial => Active != null ? Active.RainMaterial : null;
 
+    /// <summary>当前雨势强度（0=晴 1=暴雨）；无控制器则 0。RendererFeature 据此在晴天跳过整个 Pass。</summary>
+    public static float ActiveIntensity => Active != null ? Active.CurrentIntensity : 0f;
+
     public static void Register(RainWeatherController c)
     {
         if (c != null) Active = c;

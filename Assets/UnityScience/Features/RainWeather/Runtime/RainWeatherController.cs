@@ -10,9 +10,15 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class RainWeatherController : MonoBehaviour
 {
+    /// <summary>画质档：控制水珠邻域采样数/层数与雨丝噪声采样，按平台权衡性能与表现。</summary>
+    public enum RainQuality { High, Medium, Low }
+
     [Header("配置")]
     [Tooltip("RainWeatherConfig：全部可调参数")]
     public RainWeatherConfig config;
+
+    [Tooltip("画质档：High=桌面满质量(3x3+双层水珠)；Medium=2x2 邻域；Low=2x2+单层水珠(WebGL/移动)。运行时可切。")]
+    public RainQuality quality = RainQuality.High;
 
     /// <summary>全屏雨后处理材质（运行时实例），供 RainWeatherComposePass 取用。</summary>
     public Material RainMaterial { get; private set; }
@@ -26,6 +32,11 @@ public sealed class RainWeatherController : MonoBehaviour
     private float lightningFlash;
     private float nextLightningTime;
     private bool warnedMissingTex;   // 贴图缺失只警告一次，避免每帧刷屏
+    private RainQuality lastQuality = (RainQuality)(-1);  // 强制首帧应用关键字
+
+    // 画质档 shader 关键字（与 RainWeather.shader 的 multi_compile_local 对应）
+    private const string KwMedium = "RAIN_QUALITY_MEDIUM";
+    private const string KwLow = "RAIN_QUALITY_LOW";
 
     // Shader 属性 ID 缓存（避免每帧字符串查找）
     private static readonly int IdRainTex = Shader.PropertyToID("_RainTex");
@@ -57,7 +68,21 @@ public sealed class RainWeatherController : MonoBehaviour
         }
         // 材质创建失败（shader 缺失）则不注册，避免 Registry.Count=1 但 ActiveMaterial=null 的误导态
         if (RainMaterial != null)
+        {
+            ApplyQuality();
             RainWeatherRegistry.Register(this);
+        }
+    }
+
+    /// <summary>按 quality 切换 shader 关键字（仅档位变化时调用，避免每帧 keyword churn）。</summary>
+    private void ApplyQuality()
+    {
+        if (RainMaterial == null || quality == lastQuality) return;
+        RainMaterial.DisableKeyword(KwMedium);
+        RainMaterial.DisableKeyword(KwLow);
+        if (quality == RainQuality.Medium) RainMaterial.EnableKeyword(KwMedium);
+        else if (quality == RainQuality.Low) RainMaterial.EnableKeyword(KwLow);
+        lastQuality = quality;
     }
 
     private void OnDisable()
@@ -107,6 +132,7 @@ public sealed class RainWeatherController : MonoBehaviour
     {
         if (config == null || RainMaterial == null) return;
 
+        ApplyQuality();   // 仅 quality 变化时实际切关键字
         currentIntensity = StepIntensity(currentIntensity, targetIntensity, transitionSpeed, Time.deltaTime);
 
         // 雷电：到点按当前强度概率触发并重排下一次；闪白线性衰减
