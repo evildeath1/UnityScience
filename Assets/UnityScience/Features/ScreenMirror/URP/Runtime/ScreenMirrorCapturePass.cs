@@ -5,7 +5,7 @@ using UnityEngine.Rendering.Universal;
 /// <summary>
 /// 在配置的 RenderPassEvent 阶段把 cameraColor 降采样 Blit 到一张 RT，
 /// 并用 SetGlobalTexture 注入为 _ScreenMirrorTex，供镜面 Shader 屏幕空间采样。
-/// 仅主屏 Game 相机执行；无活跃镜面时由 RendererFeature 跳过 enqueue。
+/// 相机适配性（仅主屏 Game 相机、无活跃镜面跳过）统一由 RendererFeature 在 enqueue 处裁决，本 Pass 不重复判断。
 /// 一份抓取供任意多面镜子共享（N 面镜子仍只抓一次）。
 /// </summary>
 public class ScreenMirrorCapturePass : ScriptableRenderPass
@@ -43,10 +43,7 @@ public class ScreenMirrorCapturePass : ScriptableRenderPass
 
     public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
     {
-        if (renderingData.cameraData.cameraType != CameraType.Game) return;
-        // RT 相机（minimap / portal 等）视角与主屏不一致，跳过
-        if (renderingData.cameraData.camera.targetTexture != null) return;
-        if (ScreenMirrorRegistry.Count == 0) return;
+        // 相机适配性已由 RendererFeature 裁决（仅主屏 Game 相机入队），此处只做空安全。
         if (cameraColor == null || grab == null) return;
 
         CommandBuffer cmd = CommandBufferPool.Get("ScreenMirror Capture");

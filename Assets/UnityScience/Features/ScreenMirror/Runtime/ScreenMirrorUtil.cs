@@ -23,6 +23,14 @@ public static class ScreenMirrorUtil
     public const string GlobalTexelSizeName = "_ScreenMirrorTexelSize";
 
     /// <summary>
+    /// 镜面 Shader Pass 的自定义 LightMode 标签。URP 2D Renderer 的主光照 Pass 只识别
+    /// "Universal2D"/"SRPDefaultUnlit"/"NormalsRendering"，故带此标签的镜面不会被主 Pass 绘制 ——
+    /// 抓屏阶段拿到的是"无镜面的干净场景"，避免镜面自照反馈。镜面改由 ScreenMirrorDrawPass
+    /// 在抓屏之后按此标签单独绘制。Shader 端 `Tags { "LightMode" = "ScreenMirror" }` 须与此一致。
+    /// </summary>
+    public const string LightModeTag = "ScreenMirror";
+
+    /// <summary>
     /// 按降采样档计算抓屏 RT 的宽高。结果至少为 1，避免 0 尺寸 RT。
     /// </summary>
     public static void CalcDownsampledSize(int srcWidth, int srcHeight, ScreenMirrorDownsample mode,

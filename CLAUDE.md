@@ -75,7 +75,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | **ParticleToSpriteSheet** | `ParticleToSpriteSheetWindow` | — | 纯 Editor，依赖 `SDFGenerator` |
 | **DynamicAvoidance** | `AvoidanceManager`, `OrcaSolver`, `FlowFieldBaker`, `FlowFieldCache` | `IAgentProvider`, `IObstacleProvider`, `IGoalSource` | 流场 + ORCA，2D 俯视，WebGL 1000-2000 agent |
 | **FogOfWar** | `FogOfWarManager`, `FogGrid`, `DissolveTimer`, `GridPicker` | — | SLG 大地图迷雾：RGB Mask 分工（R=解锁/G=选中/B=溶解）+ 双向流动云 + 投影 Pass，WebGL 兼容 |
-| **ScreenMirror** | `ScreenMirrorRegistry`, `ScreenMirrorSurface`, `ScreenMirrorCapturePass`, `ScreenMirrorRendererFeature` | — | 屏幕抓取镜面：URP RendererFeature 在可配置阶段降采样抓 cameraColor 成全局纹理，镜面 Shader 屏幕空间 UV 采样（UV 偏移 + 水平镜像插值 + 法线流动扭曲），WebGL 兼容；URP 接入位于 `Features/ScreenMirror/URP/`（需手动注册 `ScreenMirrorRendererFeature`） |
+| **ScreenMirror** | `ScreenMirrorRegistry`, `ScreenMirrorSurface`, `ScreenMirrorCapturePass`, `ScreenMirrorDrawPass`, `ScreenMirrorRendererFeature` | — | 屏幕抓取镜面：URP RendererFeature 降采样抓 cameraColor 成全局纹理，镜面 Shader 屏幕空间 UV 采样（UV 偏移 + 水平镜像插值 + 法线流动扭曲），WebGL 兼容。镜面 Shader Pass 用自定义 `LightMode="ScreenMirror"`（内置渲染 Pass 均跳过它）→ 抓屏拿到无镜面的干净场景、根除自照反馈 → 由 `ScreenMirrorDrawPass` 在抓屏后单独绘制镜面，**兼容 2D Renderer 与 3D Universal Renderer**。URP 接入位于 `Features/ScreenMirror/URP/`（需手动注册 `ScreenMirrorRendererFeature`，否则镜面不可见） |
 | **RainWeather** | `RainWeatherController`, `RainWeatherRegistry`, `RainWeatherConfig`, `RainGroundSurface`, `RainWeatherComposePass`, `RainWeatherRendererFeature` | — | 2D 雨水天气：全屏 URP 后处理（多层 UV 雨丝 + 镜头水珠折射 + 湿润压暗 + 雷电闪白，cmd.Blit 两次过中转 RT 折射场景）+ 世界空间地面涟漪/积水（`RainGround` shader），晴↔暴雨强度过渡（`SetWeather`），WebGL 兼容；URP 接入位于 `Features/RainWeather/URP/`（需手动注册 `RainWeatherRendererFeature`） |
 
 ## Demos 装配层

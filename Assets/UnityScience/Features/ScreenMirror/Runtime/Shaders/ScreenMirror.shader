@@ -24,6 +24,9 @@ Shader "UnityScience/ScreenMirror"
         Pass
         {
             Name "ScreenMirror"
+            // 自定义 LightMode：URP 2D Renderer 主光照 Pass 不识别此标签，故不会绘制镜面，
+            // 抓屏阶段拿到的是无镜面的干净场景；镜面由 ScreenMirrorDrawPass 在抓屏后单独绘制（避免自照反馈）。
+            Tags { "LightMode" = "ScreenMirror" }
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
             Cull Back

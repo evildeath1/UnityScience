@@ -6,9 +6,13 @@
 
 URP RendererFeature 在可配置阶段把 cameraColor 降采样 Blit 到一张全局纹理 `_ScreenMirrorTex`，镜面 Shader 用屏幕空间 UV 采样它，叠加 UV 偏移、水平镜像插值、法线贴图流动扭曲。一份抓取供任意多面镜子共享（N 面镜子仍只抓一次）；无镜面时零开销。
 
+**避免自照反馈（关键）**：镜面 Shader 的 Pass 使用自定义 `LightMode = "ScreenMirror"`（见 `ScreenMirrorUtil.LightModeTag`）。任何内置渲染 Pass（含 URP 2D Renderer 的 `Render2DLightingPass`，它只识别 `Universal2D`/`SRPDefaultUnlit`/`NormalsRendering`）都不会绘制镜面，因此抓屏阶段拿到的是"无镜面的干净场景"；镜面改由本 Feature 的 `ScreenMirrorDrawPass` 在抓屏**之后**按该 LightMode 单独绘制到相机 color+depth。
+
+> 这一设计让 ScreenMirror 同时兼容 **URP 2D Renderer 与 3D Universal Renderer**。2D Renderer 把不透明+透明几何体塞在同一个 Pass 里一次画完，没有"不透明已画、透明未画"的中间时点，无法靠 `RenderPassEvent` 切出无镜面的场景；自定义 LightMode + 独立绘制 Pass 是绕过该架构限制的通用方案。**正因镜面只由本 Feature 的绘制 Pass 渲染，Feature 未挂到 Renderer 上时镜面将不可见。**
+
 ## 安装到 URP
 
-打开 `UniversalRendererData` → **Add Renderer Feature → Screen Mirror Renderer Feature**。
+打开你的 Renderer Data（**2D Renderer 或 Universal Renderer 均可**）→ **Add Renderer Feature → Screen Mirror Renderer Feature**。
 配置项：
 - **Capture Event**：抓屏阶段，默认 `After Rendering Opaques`。
 - **Downsample**：`Full`(1x) / `Half`(0.5x，默认) / `Quarter`(0.25x)。
@@ -33,7 +37,7 @@ URP RendererFeature 在可配置阶段把 cameraColor 降采样 Blit 到一张�
 
 ## 反馈循环约定
 
-**镜面物体的渲染阶段必须晚于 `Capture Event` 阶段**，否则镜面会把自己抓进 buffer 产生反馈/拖影。默认 `After Rendering Opaques` 抓取 + 镜面材质走透明队列即满足，无需额外处理。
+自照反馈已由"自定义 LightMode + 独立绘制 Pass"在架构上根除（见上文「原理」），无需依赖 `Capture Event` 与镜面绘制阶段的先后约定。`Capture Event` 只需满足"晚于场景主绘制、早于镜面绘制阶段（`After Rendering Transparents`）"，默认 `After Rendering Opaques` 即可。
 
 ## 已知平台差异
 
