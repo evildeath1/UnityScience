@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
@@ -13,15 +14,17 @@ public class ScreenMirrorCapturePass : ScriptableRenderPass
     private RTHandle cameraColor;
     private RTHandle grab;
     private ScreenMirrorDownsample downsample = ScreenMirrorDownsample.Half;
+    private bool lowPrecision;
     private int grabWidth = 1;
     private int grabHeight = 1;
 
     private static readonly int GrabId = Shader.PropertyToID(ScreenMirrorUtil.GlobalTextureName);
     private static readonly int TexelId = Shader.PropertyToID(ScreenMirrorUtil.GlobalTexelSizeName);
 
-    public void Setup(ScreenMirrorDownsample mode)
+    public void Setup(ScreenMirrorDownsample mode, bool lowPrecisionGrab)
     {
         downsample = mode;
+        lowPrecision = lowPrecisionGrab;
     }
 
     public override void OnCameraSetup(CommandBuffer cmd, ref RenderingData renderingData)
@@ -33,6 +36,12 @@ public class ScreenMirrorCapturePass : ScriptableRenderPass
         desc.height = grabHeight;
         desc.depthBufferBits = 0;
         desc.msaaSamples = 1;   // 抓屏目标单采样，Blit 顺带解析 MSAA
+        desc.useMipMap = false;
+        desc.autoGenerateMips = false;
+        // 低精度抓屏：强制标准 LDR 格式。FP16 HDR 项目可省一半带宽；
+        // 32bit 打包 HDR（如 B10G11R11）下带宽持平，仍是更兼容的安全选项。默认沿用相机格式（保 HDR）。
+        if (lowPrecision)
+            desc.graphicsFormat = SystemInfo.GetGraphicsFormat(DefaultFormat.LDR);
         RenderingUtils.ReAllocateIfNeeded(
             ref grab, desc,
             FilterMode.Bilinear, TextureWrapMode.Clamp,

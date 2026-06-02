@@ -83,20 +83,35 @@ Shader "UnityScience/ScreenMirror"
                 // 屏幕空间 UV（透视除法）
                 float2 screenUV = i.screenPos.xy / i.screenPos.w;
 
-                // 法线贴图流动扭曲
-                float2 nuv = i.uv * _NormalTiling.xy + _Time.y * _FlowSpeed.xy;
-                float3 nrm = UnpackNormal(SAMPLE_TEXTURE2D(_NormalMap, sampler_NormalMap, nuv));
-                screenUV += nrm.xy * _DistortStrength * _ScreenMirrorTexelSize.xy;
+                // 法线贴图流动扭曲：仅在启用扭曲时采样法线（uniform 分支，coherent，
+                // 省一次纹理采样 + UnpackNormal；distortStrength=0 的纯净镜面零额外采样）。
+                if (abs(_DistortStrength) > 1e-5)
+                {
+                    float2 nuv = i.uv * _NormalTiling.xy + _Time.y * _FlowSpeed.xy;
+                    float3 nrm = UnpackNormal(SAMPLE_TEXTURE2D(_NormalMap, sampler_NormalMap, nuv));
+                    screenUV += nrm.xy * _DistortStrength * _ScreenMirrorTexelSize.xy;
+                }
 
                 // 手动 UV 偏移
                 screenUV += _UVOffset.xy;
 
-                // 直采 vs 水平翻转，按 FlipBlend 插值
-                float2 directUV = screenUV;
-                float2 flipUV   = float2(1.0 - screenUV.x, screenUV.y);
-                half4 colD = SAMPLE_TEXTURE2D(_ScreenMirrorTex, sampler_ScreenMirrorTex, directUV);
-                half4 colF = SAMPLE_TEXTURE2D(_ScreenMirrorTex, sampler_ScreenMirrorTex, flipUV);
-                half4 col  = lerp(colD, colF, _FlipBlend);
+                // 直采 vs 水平翻转：固定直采(0)/镜像(1)只采一次；仅交叉淡入的中间值才双采。
+                // 分支条件为 uniform，draw 内 coherent，常见用法（固定 0/1）省一次 grab 采样。
+                half4 col;
+                if (_FlipBlend <= 0.0)
+                {
+                    col = SAMPLE_TEXTURE2D(_ScreenMirrorTex, sampler_ScreenMirrorTex, screenUV);
+                }
+                else if (_FlipBlend >= 1.0)
+                {
+                    col = SAMPLE_TEXTURE2D(_ScreenMirrorTex, sampler_ScreenMirrorTex, float2(1.0 - screenUV.x, screenUV.y));
+                }
+                else
+                {
+                    half4 colD = SAMPLE_TEXTURE2D(_ScreenMirrorTex, sampler_ScreenMirrorTex, screenUV);
+                    half4 colF = SAMPLE_TEXTURE2D(_ScreenMirrorTex, sampler_ScreenMirrorTex, float2(1.0 - screenUV.x, screenUV.y));
+                    col = lerp(colD, colF, _FlipBlend);
+                }
 
                 col *= _Tint;
                 return col;

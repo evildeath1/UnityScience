@@ -11,9 +11,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 559d344f97a975b45aa22fadebb78f95, type: 3}
   m_Name: ScreenMirrorRendererFeature
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   m_Active: 1
-  captureEvent: 450
+  captureEvent: 500
   downsample: 2
 --- !u!114 &-3940907436665878554
 MonoBehaviour:

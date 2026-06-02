@@ -13,11 +13,16 @@ using UnityEngine.Rendering.Universal;
 /// </summary>
 public class ScreenMirrorRendererFeature : ScriptableRendererFeature
 {
-    [Tooltip("在哪个阶段抓取屏幕颜色。须晚于场景主绘制、早于镜面绘制阶段。")]
-    public RenderPassEvent captureEvent = RenderPassEvent.AfterRenderingOpaques;
+    [Tooltip("在哪个阶段抓取屏幕颜色。镜面绘制紧随其后（本阶段 +1）。" +
+             "默认 After Rendering Transparents：反射可包含其它透明物体（粒子/VFX）。")]
+    public RenderPassEvent captureEvent = RenderPassEvent.AfterRenderingTransparents;
 
-    [Tooltip("抓屏纹理降采样档：Full=1x / Half=0.5x / Quarter=0.25x")]
+    [Tooltip("抓屏纹理降采样档：Full=1x / Half=0.5x（推荐甜点）/ Quarter=0.25x")]
     public ScreenMirrorDownsample downsample = ScreenMirrorDownsample.Half;
+
+    [Tooltip("低精度抓屏：强制标准 LDR 格式。FP16 HDR 项目可省一半带宽；" +
+             "32bit 打包 HDR 下带宽持平。默认关（沿用相机格式，保 HDR 高光）。")]
+    public bool lowPrecisionGrab = false;
 
     private ScreenMirrorCapturePass capturePass;
     private ScreenMirrorDrawPass drawPass;
@@ -45,12 +50,13 @@ public class ScreenMirrorRendererFeature : ScriptableRendererFeature
         if (cameraType == CameraType.Game && cameraData.camera.targetTexture == null)
         {
             capturePass.renderPassEvent = captureEvent;
-            capturePass.Setup(downsample);
+            capturePass.Setup(downsample, lowPrecisionGrab);
             renderer.EnqueuePass(capturePass);
         }
 
-        // 镜面绘制：晚于抓屏阶段，早于后处理；Game / SceneView 均绘制以保证编辑器可见。
-        drawPass.renderPassEvent = RenderPassEvent.AfterRenderingTransparents;
+        // 镜面绘制：紧随抓屏阶段之后（captureEvent + 1），早于后处理；
+        // Game / SceneView 均绘制以保证编辑器可见。
+        drawPass.renderPassEvent = captureEvent + 1;
         renderer.EnqueuePass(drawPass);
     }
 
