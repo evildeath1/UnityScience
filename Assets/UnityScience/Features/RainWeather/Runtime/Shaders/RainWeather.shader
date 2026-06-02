@@ -14,6 +14,9 @@ Shader "UnityScience/RainWeather"
         _Layer3           ("Layer3 tiling.xy speed.zw", Vector) = (2.4, 13, 0, 2.6)
         _RainBrightness   ("Rain Brightness", Float) = 0.28
         _DropletDensity   ("Droplet Density", Float) = 8
+        _DropletSize      ("Droplet Size (screen radius)", Float) = 0.0375
+        _DropletStretch   ("Droplet Stretch (vertical)", Float) = 1
+        _DropletSoftness  ("Droplet Softness", Range(0,0.95)) = 0.83
         _DropFall         ("Drop Fall (x=speed y=trail)", Vector) = (0.6, 0.25, 0, 0)
         _RefractStrength  ("Refract Strength (uv)", Float) = 0.025
         _WetTint          ("Wet Tint (rgb cold, a weight)", Color) = (0.55, 0.6, 0.7, 0.5)
@@ -54,6 +57,9 @@ Shader "UnityScience/RainWeather"
             float4 _Layer1, _Layer2, _Layer3;
             float  _RainBrightness;
             float  _DropletDensity;
+            float  _DropletSize;
+            float  _DropletStretch;
+            float  _DropletSoftness;
             float4 _DropFall;
             float  _RefractStrength;
             float4 _WetTint;
@@ -90,26 +96,81 @@ Shader "UnityScience/RainWeather"
                 return SAMPLE_TEXTURE2D(_RainTex, sampler_RainTex, luv).r;
             }
 
-            // 镜头水珠：屏幕 UV 分网格，每格 hash 出水珠位置/相位 → 圆 + 下滑拖尾。
+            // === 镜头水珠调参（具名常量，集中调参；改值不改逻辑）===
+            #define DROP_PRESENCE      0.35    // 格 hash 高于此才生成水珠（其余格留空）
+            #define DROP_WANDER        0.7     // 水珠在格内横向漂移范围
+            #define DROP_SPAWN_TOP     0.5     // 周期起点（格顶）
+            #define DROP_SPAWN_BOTTOM (-0.6)   // 周期终点（格底外，确保完整滑出）
+            #define DROP_SIZE_MIN      0.6     // 水珠最小尺寸系数（随机大小变化）
+            #define DROP_SIZE_MAX      1.0     // 水珠最大尺寸系数
+            #define DROP_TRAIL_WIDTH_RATIO 0.4 // 拖尾横向半宽 / 外缘半径（=旧 0.12/0.30）
+            #define DROP_TRAIL_LEN_BASE    0.8 // 拖尾基础纵向长度系数（× 外缘半径）
+            #define DROP_TRAIL_GAIN    0.35    // 拖尾强度
+            #define DROP_FADE_IN       0.08    // 生成淡入区间（slide 起始）
+            #define DROP_FADE_OUT      0.85    // 落底淡出区间（slide 末段）
+            #define DROP_CYCLE_SEED    17.13   // 每下落周期重随机的 hash 种子步长
+            #define DROP_L2_DENSITY    1.7     // 第二层相对密度倍率
+            #define DROP_L2_SPEED      1.3     // 第二层相对速度倍率
+            #define DROP_L2_UVOFFSET   7.31    // 第二层 UV 偏移（错开网格）
+
+            // 单格水珠贡献：cid=格坐标，lf=邻域局部坐标，R=屏幕半径(换算到 cell 单位)。
+            // 返回 xy=折射偏移（指向水珠中心），z=水珠遮罩（用于高光）；空格/淡出时权重 w 为 0。
+            float3 DropCell(float2 cid, float2 lf, float R, float t)
+            {
+                float rnd   = RW_N21(cid);
+                float has   = step(DROP_PRESENCE, rnd);              // 部分格无水珠
+                float speed = _DropFall.x * (0.5 + rnd);
+                float phase = rnd + t * speed;
+                float cycle = floor(phase);                          // 下落周期计数
+                float slide = frac(phase);                           // 0..1 本周期下滑进度
+                float2 h = RW_N22(cid + cycle * DROP_CYCLE_SEED);    // 每周期重随机位置/大小
+                float2 c = float2((h.x - 0.5) * DROP_WANDER, lerp(DROP_SPAWN_TOP, DROP_SPAWN_BOTTOM, slide));
+                float size  = lerp(DROP_SIZE_MIN, DROP_SIZE_MAX, h.y);
+                float2 delta = lf - c;
+                float ro = R * size;                                 // 本滴外缘半径（含随机大小变化）
+                float2 dd = float2(delta.x, delta.y / max(0.01, _DropletStretch)); // 纵向拉伸成水滴形
+                float drop = smoothstep(ro, ro * (1.0 - _DropletSoftness), length(dd));
+                // 拖尾：水珠上方一段渐隐（按外缘半径比例缩放，故与密度无关）
+                float trailX = smoothstep(ro * DROP_TRAIL_WIDTH_RATIO, 0.0, abs(delta.x));
+                float trailY = smoothstep(0.0, ro * (DROP_TRAIL_LEN_BASE + _DropFall.y), c.y - lf.y) * step(lf.y, c.y);
+                float trail = trailX * trailY * DROP_TRAIL_GAIN;
+                // 生成淡入 + 落底淡出，避免突现/突消
+                float fade = smoothstep(0.0, DROP_FADE_IN, slide) * smoothstep(1.0, DROP_FADE_OUT, slide);
+                float w = has * fade;
+                return float3(-delta * (drop + trail) * w, saturate(drop + trail) * w);
+            }
+
+            // 单层镜头水珠（Heartfelt 风格）：屏幕 UV（已乘 aspect）分网格，
+            // 3x3 邻域累加避免跨格裁切；每个下落周期重随机水珠位置/大小，避免“永远在一个位置”。
+            // 返回 xy=折射偏移（指向水珠中心），z=水珠遮罩（用于高光）。
+            float3 DropLayer(float2 aspUV, float density, float t)
+            {
+                float2 gv = aspUV * density;
+                float2 id = floor(gv);
+                float2 f  = frac(gv) - 0.5;
+                // 屏幕空间半径换算回 cell 单位（loop 不变量）：density 在屏幕投影时约掉 → 大小与密度无关
+                float R = _DropletSize * density;
+                float3 acc = float3(0.0, 0.0, 0.0);                  // xy=offset z=mask
+                [unroll] for (int oy = -1; oy <= 1; oy++)
+                [unroll] for (int ox = -1; ox <= 1; ox++)
+                {
+                    float2 o = float2(ox, oy);
+                    float3 d = DropCell(id + o, f - o, R, t);        // f - o = 该邻格的局部坐标
+                    acc.xy += d.xy;
+                    acc.z   = max(acc.z, d.z);
+                }
+                return acc;
+            }
+
+            // 双层叠加（不同密度/相位/速度）打破单层网格规则感。
             // 返回折射偏移（朝水珠中心），out 输出水珠遮罩用于高光。
             float2 Droplets(float2 uv, float aspect, float t, out float mask)
             {
-                float2 gv = uv * float2(aspect, 1.0) * _DropletDensity;
-                float2 id = floor(gv);
-                float2 f  = frac(gv) - 0.5;
-                float rnd = RW_N21(id);
-                float2 c  = (RW_N22(id + 7.0) - 0.5) * 0.7;
-                float slide = frac(rnd + t * (_DropFall.x * (0.5 + rnd)));
-                c.y += lerp(0.45, -0.45, slide);                     // 缓慢下滑
-                float d = length(f - c);
-                float drop = smoothstep(0.30, 0.05, d);
-                // 拖尾：水珠上方一段渐隐
-                float trailX = smoothstep(0.12, 0.0, abs(f.x - c.x));
-                float trailY = smoothstep(0.0, _DropFall.y + 0.25, c.y - f.y) * step(f.y, c.y);
-                float trail = trailX * trailY * 0.4;
-                mask = saturate(drop + trail) * step(0.35, rnd);     // 部分格子无水珠
-                float2 grad = f - c;
-                return -grad * (drop + trail);
+                float2 aspUV = uv * float2(aspect, 1.0);
+                float3 a = DropLayer(aspUV,                    _DropletDensity,                t);
+                float3 b = DropLayer(aspUV + DROP_L2_UVOFFSET, _DropletDensity * DROP_L2_DENSITY, t * DROP_L2_SPEED);
+                mask = saturate(a.z + b.z);
+                return a.xy + b.xy;
             }
 
             half4 frag(Varyings input) : SV_Target

@@ -37,6 +37,9 @@ public sealed class RainWeatherController : MonoBehaviour
     private static readonly int IdLayer3 = Shader.PropertyToID("_Layer3");
     private static readonly int IdRainBrightness = Shader.PropertyToID("_RainBrightness");
     private static readonly int IdDropletDensity = Shader.PropertyToID("_DropletDensity");
+    private static readonly int IdDropletSize = Shader.PropertyToID("_DropletSize");
+    private static readonly int IdDropletStretch = Shader.PropertyToID("_DropletStretch");
+    private static readonly int IdDropletSoftness = Shader.PropertyToID("_DropletSoftness");
     private static readonly int IdDropFall = Shader.PropertyToID("_DropFall");
     private static readonly int IdRefract = Shader.PropertyToID("_RefractStrength");
     private static readonly int IdWetTint = Shader.PropertyToID("_WetTint");
@@ -144,6 +147,9 @@ public sealed class RainWeatherController : MonoBehaviour
         RainMaterial.SetVector(IdLayer3, config.layer3);
         RainMaterial.SetFloat(IdRainBrightness, config.rainBrightness);
         RainMaterial.SetFloat(IdDropletDensity, config.dropletDensity);
+        RainMaterial.SetFloat(IdDropletSize, config.dropletSize);
+        RainMaterial.SetFloat(IdDropletStretch, config.dropletStretch);
+        RainMaterial.SetFloat(IdDropletSoftness, config.dropletSoftness);
         RainMaterial.SetVector(IdDropFall, new Vector4(config.dropFall.x, config.dropFall.y, 0f, 0f));
         RainMaterial.SetFloat(IdRefract, config.refractStrength);
         RainMaterial.SetColor(IdWetTint, config.wetTint);

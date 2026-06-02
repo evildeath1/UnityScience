@@ -43,10 +43,20 @@ public sealed class RainWeatherConfig : ScriptableObject
     public float rainBrightness = 0.28f;
 
     [Header("镜头水珠 + 折射")]
-    [Tooltip("屏幕水珠网格密度（越大水珠越多越小）")]
+    [Tooltip("屏幕水珠网格密度（仅控制数量，大小由 dropletSize 决定）")]
     public float dropletDensity = 8f;
 
-    [Tooltip("x=水珠下滑速度 y=拖尾长度")]
+    [Tooltip("水珠屏幕空间半径（仅控制大小，与密度无关）")]
+    public float dropletSize = 0.0375f;
+
+    [Tooltip("纵向拉伸：1=正圆，>1=向下拉长的水滴形")]
+    public float dropletStretch = 1f;
+
+    [Range(0f, 0.95f)]
+    [Tooltip("边缘软硬：0=锐利清晰水珠，趋近 1=柔和雾化")]
+    public float dropletSoftness = 0.83f;
+
+    [Tooltip("x=水珠下滑速度 y=拖尾长度（随 dropletSize 按比例缩放）")]
     public Vector2 dropFall = new Vector2(0.6f, 0.25f);
 
     [Tooltip("折射 UV 偏移强度（水珠/雨丝扰动背景）")]
