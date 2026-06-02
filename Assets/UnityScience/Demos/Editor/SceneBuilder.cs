@@ -605,7 +605,21 @@ public static class SceneBuilder
             "Glass2D 演示：需在 UniversalRendererData 上 Add Renderer Feature → Glass2DRendererFeature。" +
             "左起 毛玻璃/清玻璃/彩色/碎裂；碎裂需在 Inspector 给 Crack Map 指定裂纹贴图。");
 
+        WarnIfGlass2DRendererFeatureMissing();
         FinishScene(scene, "Glass2DDemo");
+    }
+
+    private static void WarnIfGlass2DRendererFeatureMissing()
+    {
+        if (IsRendererFeatureRegistered("Glass2DRendererFeature")) return;
+
+        EditorUtility.DisplayDialog(
+            "Glass2D 需要 RendererFeature 注册",
+            "Glass2DDemo 场景已创建，但当前项目的 URP RendererData 上未检测到 Glass2DRendererFeature。\n\n" +
+            "缺失 Feature 时不会抓屏，玻璃将显示为空/默认色。\n\n" +
+            "请在 Project 中定位 UniversalRendererData 资产 → Inspector → Add Renderer Feature → Glass2D Renderer Feature。",
+            "好的");
+        Debug.LogWarning("[SceneBuilder] Glass2DDemo 缺少 Glass2DRendererFeature 注册，玻璃不会显示。请在 URP RendererData 上 Add Renderer Feature。");
     }
 
     private static void WarnIfRainWeatherRendererFeatureMissing()

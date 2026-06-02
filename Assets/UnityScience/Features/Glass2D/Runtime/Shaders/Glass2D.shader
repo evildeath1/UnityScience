@@ -47,6 +47,7 @@ Shader "UnityScience/Glass2D"
             TEXTURE2D(_Glass2DTex);       SAMPLER(sampler_Glass2DTex);
             TEXTURE2D(_Glass2DBlurTex);   SAMPLER(sampler_Glass2DBlurTex);
             float4 _Glass2DTexelSize;     // xy=1/宽高, zw=宽高
+            float4 _Glass2DBlurTexelSize; // 模糊纹理 texel size（由 CapturePass 注入，预留给基于 texel 的模糊采样）
 
             TEXTURE2D(_NormalMap);        SAMPLER(sampler_NormalMap);
             TEXTURE2D(_CrackMap);         SAMPLER(sampler_CrackMap);
@@ -124,7 +125,7 @@ Shader "UnityScience/Glass2D"
 
                 // 斜向流动反光条
                 float diag = frac((i.uv.x + i.uv.y) * 0.5 - _Time.y * _GlossSpeed);
-                float band = (_GlossWidth > 0.0) ? smoothstep(_GlossWidth, 0.0, abs(diag - 0.5)) : 0.0;
+                float band = (_GlossWidth > 0.0) ? (1.0 - smoothstep(0.0, _GlossWidth, abs(diag - 0.5))) : 0.0;
                 col += _GlossColor.rgb * band;
 
                 // 裂纹亮线（裂纹处更实）
