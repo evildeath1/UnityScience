@@ -26,6 +26,9 @@ public class RainGroundSurface : MonoBehaviour
 
     private void OnValidate() => Apply();
 
+    // 每帧把最新 Config 参数推到 MPB，使运行时改 config（涟漪/积水）即时生效；复用成员 mpb，零分配。
+    private void LateUpdate() => Apply();
+
     /// <summary>把当前 Config 参数写入 MaterialPropertyBlock。运行时改参数后调用以刷新。</summary>
     public void Apply()
     {
