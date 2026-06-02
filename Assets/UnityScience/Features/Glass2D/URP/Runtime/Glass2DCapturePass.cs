@@ -84,7 +84,8 @@ public class Glass2DCapturePass : ScriptableRenderPass
         cmd.SetGlobalVector(SharpTexelId, new Vector4(1f / sharpW, 1f / sharpH, sharpW, sharpH));
 
         // ② 毛玻璃模糊 ping-pong
-        RTHandle blurResult = grabSharp;   // 兜底：无材质或迭代为 0 时直接用锐图
+        RTHandle blurResult = grabSharp;            // 兜底：无材质或迭代为 0 时直接用锐图
+        int blurResW = sharpW, blurResH = sharpH;   // 兜底用锐图尺寸；启用模糊时改为模糊尺寸
         if (blurMaterial != null && blurIterations > 0 && blurA != null && blurB != null)
         {
             Blitter.BlitCameraTexture(cmd, grabSharp, blurA);   // 降采样到模糊尺寸
@@ -92,13 +93,15 @@ public class Glass2DCapturePass : ScriptableRenderPass
             for (int k = 0; k < blurIterations; k++)
             {
                 cmd.SetGlobalFloat(BlurOffsetId, blurOffset * (k + 1));
-                cmd.Blit(src, dst, blurMaterial, 0);            // 经典 Blit：source 绑到 _MainTex
+                cmd.Blit(src.nameID, dst.nameID, blurMaterial, 0);   // 经典 Blit：source 绑到 _MainTex
                 var tmp = src; src = dst; dst = tmp;
             }
-            blurResult = src;   // 交换后 src 即最后写入的纹理
+            blurResult = src;            // 交换后 src 即最后写入的纹理
+            blurResW = blurW; blurResH = blurH;
         }
         cmd.SetGlobalTexture(BlurId, blurResult.nameID);
-        cmd.SetGlobalVector(BlurTexelId, new Vector4(1f / blurW, 1f / blurH, blurW, blurH));
+        // texel size 跟随 blurResult 实际尺寸（兜底=锐图尺寸，模糊=模糊尺寸），避免日后 shader 采样错位
+        cmd.SetGlobalVector(BlurTexelId, new Vector4(1f / blurResW, 1f / blurResH, blurResW, blurResH));
 
         context.ExecuteCommandBuffer(cmd);
         CommandBufferPool.Release(cmd);
