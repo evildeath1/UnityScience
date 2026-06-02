@@ -37,4 +37,39 @@ public class Glass2DTests
         Assert.AreEqual(1, w);
         Assert.AreEqual(1, h);
     }
+
+    [SetUp]
+    public void ClearRegistry()
+    {
+        Glass2DRegistry.Surfaces.Clear();
+    }
+
+    [Test]
+    public void Registry_RegisterNull_Ignored()
+    {
+        Glass2DRegistry.Register(null);
+        Assert.AreEqual(0, Glass2DRegistry.Count);
+    }
+
+    [Test]
+    public void Registry_StartsEmpty()
+    {
+        Assert.AreEqual(0, Glass2DRegistry.Count);
+    }
+
+    [Test]
+    public void Registry_ComponentRegistersOnEnable_AndDedupes()
+    {
+        var go = new GameObject("GlassTest");
+        var surface = go.AddComponent<Glass2DSurface>(); // OnEnable 自动注册一次
+        Assert.AreEqual(1, Glass2DRegistry.Count);
+
+        Glass2DRegistry.Register(surface);               // 重复注册被去重
+        Assert.AreEqual(1, Glass2DRegistry.Count);
+
+        Glass2DRegistry.Unregister(surface);
+        Assert.AreEqual(0, Glass2DRegistry.Count);
+
+        Object.DestroyImmediate(go);
+    }
 }
