@@ -10,7 +10,7 @@ UnityScience 是基于 Unity 2022.3.10f1 LTS + URP 14.0.8 的 **功能合集仓�
 
 ```
 Assets/UnityScience/
-├── Features/                       # 10 个功能模块，每个独立
+├── Features/                       # 11 个功能模块，每个独立
 │   ├── EntityFramework/            # ECS 实体池 + 碰撞 + GPU 批渲染
 │   ├── Light2D/                    # 2D 点光源 + 软阴影
 │   ├── SpineGPUAnimation/          # Spine 骨骼烘焙 + GPU 蒙皮
@@ -77,6 +77,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | **FogOfWar** | `FogOfWarManager`, `FogGrid`, `DissolveTimer`, `GridPicker` | — | SLG 大地图迷雾：RGB Mask 分工（R=解锁/G=选中/B=溶解）+ 双向流动云 + 投影 Pass，WebGL 兼容 |
 | **ScreenMirror** | `ScreenMirrorRegistry`, `ScreenMirrorSurface`, `ScreenMirrorCapturePass`, `ScreenMirrorDrawPass`, `ScreenMirrorRendererFeature` | — | 屏幕抓取镜面：URP RendererFeature 降采样抓 cameraColor 成全局纹理，镜面 Shader 屏幕空间 UV 采样（UV 偏移 + 水平镜像插值 + 法线流动扭曲），WebGL 兼容。镜面 Shader Pass 用自定义 `LightMode="ScreenMirror"`（内置渲染 Pass 均跳过它）→ 抓屏拿到无镜面的干净场景、根除自照反馈 → 由 `ScreenMirrorDrawPass` 在抓屏后单独绘制镜面，**兼容 2D Renderer 与 3D Universal Renderer**。URP 接入位于 `Features/ScreenMirror/URP/`（需手动注册 `ScreenMirrorRendererFeature`，否则镜面不可见） |
 | **RainWeather** | `RainWeatherController`, `RainWeatherRegistry`, `RainWeatherConfig`, `RainGroundSurface`, `RainWeatherComposePass`, `RainWeatherRendererFeature` | — | 2D 雨水天气：全屏 URP 后处理（多层 UV 雨丝 + 镜头水珠折射 + 湿润压暗 + 雷电闪白，cmd.Blit 两次过中转 RT 折射场景）+ 世界空间地面涟漪/积水（`RainGround` shader），晴↔暴雨强度过渡（`SetWeather`），WebGL 兼容；URP 接入位于 `Features/RainWeather/URP/`（需手动注册 `RainWeatherRendererFeature`） |
+| **Glass2D** | `Glass2DSurface`, `Glass2DRegistry`, `Glass2DUtil`, `Glass2DCapturePass`, `Glass2DRendererFeature` | — | 2D 世界空间玻璃：URP RendererFeature 抓 cameraColor 成全局锐纹理 + ping-pong 盒状模糊成模糊纹理，玻璃 Shader 屏幕空间采样并按 `_FrostStrength` 插值（毛玻璃/清玻璃折射/彩色/碎裂四合一，同一 shader 参数预设：折射法线扭曲 + 染色 + 边缘高光 + 反光条 + 静态裂纹贴图），WebGL 兼容；URP 接入位于 `Features/Glass2D/URP/`（需手动注册 `Glass2DRendererFeature`） |
 
 ## Demos 装配层
 
@@ -196,6 +197,8 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.ScreenMirror.URP`*（references 含 URP，例外）* | `Features/ScreenMirror/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.ScreenMirror` 的 references 为空 |
 | `UnityScience.RainWeather` | `Features/RainWeather/Runtime/` |
 | `UnityScience.RainWeather.URP`*（references 含 URP，例外）* | `Features/RainWeather/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.RainWeather` 的 references 为空 |
+| `UnityScience.Glass2D` | `Features/Glass2D/Runtime/` |
+| `UnityScience.Glass2D.URP`*（references 含 URP，例外）* | `Features/Glass2D/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.Glass2D` 的 references 为空 |
 | `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
 ### Editor
@@ -210,6 +213,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.FogOfWar.Editor` | `UnityScience.FogOfWar` |
 | `UnityScience.ScreenMirror.Editor` | `UnityScience.ScreenMirror` |
 | `UnityScience.RainWeather.Editor` | `UnityScience.RainWeather` |
+| `UnityScience.Glass2D.Editor` | `UnityScience.Glass2D` |
 
 ### Tests（全部仅 Editor + TestAssemblies）
 
