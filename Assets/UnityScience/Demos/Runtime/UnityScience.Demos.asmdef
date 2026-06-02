@@ -9,7 +9,8 @@
         "UnityScience.DynamicAvoidance",
         "UnityScience.FogOfWar",
         "UnityScience.ScreenMirror",
-        "UnityScience.RainWeather"
+        "UnityScience.RainWeather",
+        "UnityScience.Glass2D"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

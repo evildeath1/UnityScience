@@ -12,7 +12,8 @@
         "UnityScience.FogOfWar.Editor",
         "UnityScience.ScreenMirror",
         "UnityScience.RainWeather",
-        "UnityScience.RainWeather.Editor"
+        "UnityScience.RainWeather.Editor",
+        "UnityScience.Glass2D"
     ],
     "includePlatforms": [
         "Editor"

@@ -522,6 +522,92 @@ public static class SceneBuilder
         Debug.Log("[SceneBuilder] RainWeatherDemo 已生成：拖 OnGUI 滑条调雨势，点「触发雷电」。需先在 URP RendererData 添加 RainWeatherRendererFeature。");
     }
 
+    // =========================================================
+    //  Glass2D 2D 玻璃效果演示场景
+    // =========================================================
+    [MenuItem("Tools/UnityScience/Scene Builder/Glass2D 玻璃效果 (2D Glass)")]
+    public static void BuildGlass2DScene()
+    {
+        var scene = CreateCleanScene("Glass2DDemo");
+
+        // 正交 2D 相机
+        var cam = CreateCamera(scene, 6f);
+        cam.backgroundColor = new Color(0.12f, 0.14f, 0.18f, 1f);
+
+        // 彩色背景内容（给玻璃提供可见的折射/模糊对象）
+        var litShader = Shader.Find("Universal Render Pipeline/Lit");
+        Color[] bg =
+        {
+            new Color(0.9f, 0.3f, 0.3f), new Color(0.3f, 0.8f, 0.4f),
+            new Color(0.3f, 0.6f, 0.95f), new Color(0.95f, 0.85f, 0.3f)
+        };
+        for (int i = 0; i < 8; i++)
+        {
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            SceneManager.MoveGameObjectToScene(q, scene);
+            q.name = $"BG_{i}";
+            q.transform.position = new Vector3(-7f + (i % 4) * 4.5f, (i < 4 ? 2.2f : -2.2f), 2f);
+            q.transform.localScale = Vector3.one * 2.6f;
+            if (litShader != null)
+            {
+                var m = new Material(litShader);
+                m.color = bg[i % 4];
+                q.GetComponent<Renderer>().sharedMaterial = m;
+            }
+        }
+
+        // 玻璃材质（单材质，逐物体 MPB 区分预设）
+        var glassShader = Shader.Find("UnityScience/Glass2D");
+        Material glassMat = null;
+        if (glassShader != null)
+            glassMat = new Material(glassShader) { name = "Glass2D" };
+        else
+            Debug.LogWarning("[SceneBuilder] 找不到 Shader UnityScience/Glass2D，玻璃将使用默认材质。");
+
+        // 四块预设玻璃
+        var presets = new (string name, System.Action<Glass2DSurface> cfg, float x)[]
+        {
+            ("Frosted", s => { s.frostStrength = 0.9f; s.tint = new Color(0.95f, 0.97f, 1f, 0.55f);
+                               s.edgeGlowWidth = 0.06f; s.edgeGlowIntensity = 0.4f; }, -6f),
+            ("Clear",   s => { s.distortStrength = 12f; s.flowSpeed = new Vector2(0.02f, 0.015f);
+                               s.tint = new Color(1f, 1f, 1f, 0.35f); s.edgeGlowWidth = 0.05f;
+                               s.edgeGlowIntensity = 0.8f; s.glossWidth = 0.04f; s.glossSpeed = 0.15f; }, -2f),
+            ("Tinted",  s => { s.frostStrength = 0.25f; s.tint = new Color(0.2f, 0.75f, 0.85f, 0.6f);
+                               s.edgeGlowColor = new Color(0.6f, 1f, 1f, 1f); s.edgeGlowWidth = 0.05f;
+                               s.edgeGlowIntensity = 0.5f; }, 2f),
+            ("Cracked", s => { s.frostStrength = 0.1f; s.tint = new Color(0.9f, 0.92f, 0.95f, 0.5f);
+                               s.crackIntensity = 0.8f; s.crackDistort = 8f;
+                               s.edgeGlowWidth = 0.04f; s.edgeGlowIntensity = 0.3f; }, 6f),
+        };
+
+        Glass2DSurface first = null;
+        foreach (var p in presets)
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            SceneManager.MoveGameObjectToScene(quad, scene);
+            quad.name = $"Glass_{p.name}";
+            quad.transform.position = new Vector3(p.x, 0f, 0f);
+            quad.transform.localScale = new Vector3(3.6f, 5f, 1f);
+            if (glassMat != null) quad.GetComponent<Renderer>().sharedMaterial = glassMat;
+            var s = quad.AddComponent<Glass2DSurface>();
+            p.cfg(s);
+            s.Apply();
+            if (first == null) first = s;
+        }
+
+        // 演示控制器（控制第一块玻璃）
+        var ctrlGo = new GameObject("Glass2DDemoController");
+        SceneManager.MoveGameObjectToScene(ctrlGo, scene);
+        var ctrl = ctrlGo.AddComponent<Glass2DDemoController>();
+        ctrl.surface = first;
+
+        CreateInfoText(scene,
+            "Glass2D 演示：需在 UniversalRendererData 上 Add Renderer Feature → Glass2DRendererFeature。" +
+            "左起 毛玻璃/清玻璃/彩色/碎裂；碎裂需在 Inspector 给 Crack Map 指定裂纹贴图。");
+
+        FinishScene(scene, "Glass2DDemo");
+    }
+
     private static void WarnIfRainWeatherRendererFeatureMissing()
     {
         if (IsRendererFeatureRegistered("RainWeatherRendererFeature")) return;
