@@ -18,7 +18,7 @@ namespace UnityScience.Editor.SpineGPUAnimation
         private SkeletonDataAsset _prevAsset;
         private Vector2 _scrollPos;
 
-        [MenuItem("Tools/UnityScience/Spine GPU Animation Baker")]
+        [MenuItem("Tools/UnityScience/SpineGPUAnimation/Bake Animation")]
         public static void ShowWindow()
         {
             var win = GetWindow<SpineGPUAnimationBaker>("Spine GPU Anim Baker");

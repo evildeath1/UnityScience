@@ -26,7 +26,7 @@ namespace UnityScience.Editor.ParticleToSpriteSheet
         private Texture2D _checkerTex;
         private bool _needsRecalc = true;
 
-        [MenuItem("Tools/UnityScience/Particle To Sprite Sheet")]
+        [MenuItem("Tools/UnityScience/ParticleToSpriteSheet/Open Window")]
         public static void ShowWindow()
         {
             var win = GetWindow<ParticleToSpriteSheetWindow>("Particle To SpriteSheet");

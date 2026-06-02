@@ -17,7 +17,7 @@ public static class FogTextureGenerator
     private const string DissolveName = "Dissolve.png";
     private const int    TexSize  = 512;
 
-    [MenuItem("Tools/UnityScience/Fog Texture Generator")]
+    [MenuItem("Tools/UnityScience/FogOfWar/Generate Textures")]
     public static void GenerateMenu()
     {
         Generate();

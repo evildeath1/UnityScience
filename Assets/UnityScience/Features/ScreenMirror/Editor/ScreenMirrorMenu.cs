@@ -9,7 +9,7 @@ public static class ScreenMirrorMenu
 {
     private const string MaterialDir = "Assets/UnityScience/Demos/Configs";
 
-    [MenuItem("Tools/UnityScience/Screen Mirror/Create Mirror Quad")]
+    [MenuItem("Tools/UnityScience/ScreenMirror/Create Mirror Quad")]
     public static void CreateMirrorQuad()
     {
         var shader = Shader.Find("UnityScience/ScreenMirror");

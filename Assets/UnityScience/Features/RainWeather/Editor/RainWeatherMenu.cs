@@ -11,7 +11,7 @@ public static class RainWeatherMenu
     private const string CfgPath = ConfigDir + "/RainWeatherConfig.asset";
     private const string GroundMatPath = ConfigDir + "/RainGround.mat";
 
-    [MenuItem("Tools/UnityScience/RainWeather/Create Rain Weather Controller")]
+    [MenuItem("Tools/UnityScience/RainWeather/Create Controller")]
     public static void CreateController()
     {
         var cfg = AssetDatabase.LoadAssetAtPath<RainWeatherConfig>(CfgPath);
@@ -36,7 +36,7 @@ public static class RainWeatherMenu
             "好的");
     }
 
-    [MenuItem("Tools/UnityScience/RainWeather/Create Rain Ground Quad")]
+    [MenuItem("Tools/UnityScience/RainWeather/Create Ground Quad")]
     public static void CreateGroundQuad()
     {
         var shader = Shader.Find("UnityScience/RainGround");

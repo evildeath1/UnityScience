@@ -16,7 +16,7 @@ public static class SceneBuilder
     // =========================================================
     //  1. 实体系统测试场景
     // =========================================================
-    [MenuItem("Tools/UnityScience/Scene Builder/1 - 实体系统 (Entity + Collision + Render)")]
+    [MenuItem("Tools/UnityScience/Scene Builder/1 - EntityFramework 实体系统")]
     public static void BuildEntityScene()
     {
         var scene = CreateCleanScene("EntitySystemDemo");
@@ -246,7 +246,7 @@ public static class SceneBuilder
     // =========================================================
     //  3. GPU Spine 动画测试场景（空架子 + 说明）
     // =========================================================
-    [MenuItem("Tools/UnityScience/Scene Builder/3 - GPU Spine 动画（需先烘焙资产）")]
+    [MenuItem("Tools/UnityScience/Scene Builder/3 - SpineGPUAnimation GPU 骨骼动画")]
     public static void BuildSpineGPUScene()
     {
         var scene = CreateCleanScene("SpineGPUDemo");
@@ -285,7 +285,7 @@ public static class SceneBuilder
     // =========================================================
     //  4. SDF 帧动画测试场景（空架子 + 说明）
     // =========================================================
-    [MenuItem("Tools/UnityScience/Scene Builder/4 - SDF 帧动画（需先导出资产）")]
+    [MenuItem("Tools/UnityScience/Scene Builder/4 - SDFFrameBlend SDF 帧动画")]
     public static void BuildSDFFrameScene()
     {
         var scene = CreateCleanScene("SDFFrameDemo");
@@ -326,7 +326,7 @@ public static class SceneBuilder
     // =========================================================
     //  ScreenMirror 屏幕抓取镜面演示场景
     // =========================================================
-    [MenuItem("Tools/UnityScience/Scene Builder/Screen Mirror 镜面 (Screen-grab Mirror)")]
+    [MenuItem("Tools/UnityScience/Scene Builder/6 - ScreenMirror 屏幕镜面")]
     public static void BuildScreenMirrorScene()
     {
         var scene = CreateCleanScene("ScreenMirrorDemo");
@@ -430,7 +430,7 @@ public static class SceneBuilder
     // =========================================================
     //  RainWeather 2D 雨水天气演示场景
     // =========================================================
-    [MenuItem("Tools/UnityScience/Scene Builder/RainWeather 雨水天气 (2D Rain Weather)")]
+    [MenuItem("Tools/UnityScience/Scene Builder/7 - RainWeather 雨水天气")]
     public static void BuildRainWeatherScene()
     {
         var scene = CreateCleanScene("RainWeatherDemo");
@@ -698,7 +698,7 @@ public static class SceneBuilder
     // =========================================================
     //  动态避障压力测试场景
     // =========================================================
-    [MenuItem("Tools/UnityScience/Scene Builder/动态避障压力测试 (Dynamic Avoidance Stress)")]
+    [MenuItem("Tools/UnityScience/Scene Builder/8 - DynamicAvoidance 动态避障")]
     public static void BuildDynamicAvoidanceStress()
     {
         var scene = CreateCleanScene("DynamicAvoidanceDemo");

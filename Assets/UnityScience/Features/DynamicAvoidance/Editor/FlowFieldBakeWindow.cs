@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public sealed class FlowFieldBakeWindow : EditorWindow
 {
-    [MenuItem("Tools/UnityScience/Avoidance/Flow Field Bake Tester")]
+    [MenuItem("Tools/UnityScience/DynamicAvoidance/Flow Field Bake Tester")]
     public static void Open() => GetWindow<FlowFieldBakeWindow>("Flow Field Bake");
 
     private int cellsPerSide = 32;
