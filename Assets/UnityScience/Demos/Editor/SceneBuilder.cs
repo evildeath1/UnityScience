@@ -525,6 +525,58 @@ public static class SceneBuilder
     // =========================================================
     //  Glass2D 2D 玻璃效果演示场景
     // =========================================================
+    [MenuItem("Tools/UnityScience/Scene Builder/10 - SwarmChase 土豆兄弟式追击")]
+    public static void BuildSwarmChaseScene()
+    {
+        var scene = CreateCleanScene("SwarmChaseDemo");
+
+        // 俯视 2D 正交相机
+        var cam = CreateCamera(scene, 18f);
+        cam.backgroundColor = new Color(0.08f, 0.09f, 0.11f, 1f);
+
+        // 参数资产
+        var cfg = GetOrCreateAsset<SwarmChaseConfig>(ConfigDir, "SwarmChaseConfig");
+
+        // 主角（黄色方块 + WASD 控制）
+        var player = new GameObject("Player");
+        SceneManager.MoveGameObjectToScene(player, scene);
+        player.transform.position = Vector3.zero;
+        player.transform.localScale = Vector3.one * (cfg.playerRadius * 2f);
+        var psr = player.AddComponent<SpriteRenderer>();
+        psr.sprite = GetOrCreateColorSprite("SwarmPlayer", Color.white);
+        psr.color = new Color(1f, 0.92f, 0.25f);
+        psr.sortingOrder = 10; // 压在怪群之上
+        var mover = player.AddComponent<WasdMover>();
+        mover.arenaHalfExtents = new Vector2(cfg.arenaSize.x * 0.5f - 1f, cfg.arenaSize.y * 0.5f - 1f);
+
+        // 怪群宿主
+        var hostGo = new GameObject("SwarmChaseHost");
+        SceneManager.MoveGameObjectToScene(hostGo, scene);
+        var host = hostGo.AddComponent<SwarmChaseHost>();
+        host.config = cfg;
+        host.target = player.transform;
+        host.chaserCount = 80;
+        host.chargerCount = 25;
+        host.orbiterCount = 25;
+        host.jitterCount = 20;
+
+        // 演示控制器（OnGUI 实时调参）
+        var ctrlGo = new GameObject("SwarmChaseDemoController");
+        SceneManager.MoveGameObjectToScene(ctrlGo, scene);
+        var ctrl = ctrlGo.AddComponent<SwarmChaseDemoController>();
+        ctrl.host = host;
+        ctrl.playerMover = mover;
+
+        CreateInfoText(scene,
+            "SwarmChase 土豆兄弟式追击：WASD 控制黄色主角。" +
+            "红=直扑 / 橙=蓄力冲锋 / 青=绕圈保持距离 / 紫=抖动斜插。" +
+            "OnGUI 滑条可实时调分离强度/软推/转向加速/主角速度，按钮可重生怪群。");
+
+        SaveAll(cfg);
+        FinishScene(scene, "SwarmChaseDemo");
+        Debug.Log("SwarmChaseDemo 场景已创建：~150 混合类型怪物。进入 PlayMode，WASD 控制主角观察追击与挤压。");
+    }
+
     [MenuItem("Tools/UnityScience/Scene Builder/9 - Glass2D 玻璃效果")]
     public static void BuildGlass2DScene()
     {

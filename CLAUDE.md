@@ -10,14 +10,15 @@ UnityScience 是基于 Unity 2022.3.10f1 LTS + URP 14.0.8 的 **功能合集仓�
 
 ```
 Assets/UnityScience/
-├── Features/                       # 11 个功能模块，每个独立
+├── Features/                       # 12 个功能模块，每个独立
 │   ├── EntityFramework/            # ECS 实体池 + 碰撞 + GPU 批渲染
 │   ├── Light2D/                    # 2D 点光源 + 软阴影
 │   ├── SpineGPUAnimation/          # Spine 骨骼烘焙 + GPU 蒙皮
 │   ├── SDFFrameBlend/              # SDF 帧混合 Shader + Animator
 │   ├── SDFGenerator/               # 8SSEDT SDF 生成工具（Editor）
 │   ├── ParticleToSpriteSheet/      # 粒子帧捕获工具（Editor）
-│   └── DynamicAvoidance/           # 流场 + ORCA 动态避障
+│   ├── DynamicAvoidance/           # 流场 + ORCA 动态避障
+│   └── SwarmChase/                 # 土豆兄弟式怪物追击（seek + 分离 + 软挤推）
 ├── Demos/                          # 多 Feature 装配演示（唯一允许跨 Feature 的位置）
 │   ├── Runtime/                    # GameManager、DemoSpawner、Adapter 等装配脚本
 │   ├── Editor/                     # SceneBuilder 等编辑器装配工具
@@ -78,6 +79,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | **ScreenMirror** | `ScreenMirrorRegistry`, `ScreenMirrorSurface`, `ScreenMirrorCapturePass`, `ScreenMirrorDrawPass`, `ScreenMirrorRendererFeature` | — | 屏幕抓取镜面：URP RendererFeature 降采样抓 cameraColor 成全局纹理，镜面 Shader 屏幕空间 UV 采样（UV 偏移 + 水平镜像插值 + 法线流动扭曲），WebGL 兼容。镜面 Shader Pass 用自定义 `LightMode="ScreenMirror"`（内置渲染 Pass 均跳过它）→ 抓屏拿到无镜面的干净场景、根除自照反馈 → 由 `ScreenMirrorDrawPass` 在抓屏后单独绘制镜面，**兼容 2D Renderer 与 3D Universal Renderer**。URP 接入位于 `Features/ScreenMirror/URP/`（需手动注册 `ScreenMirrorRendererFeature`，否则镜面不可见） |
 | **RainWeather** | `RainWeatherController`, `RainWeatherRegistry`, `RainWeatherConfig`, `RainGroundSurface`, `RainWeatherComposePass`, `RainWeatherRendererFeature` | — | 2D 雨水天气：全屏 URP 后处理（多层 UV 雨丝 + 镜头水珠折射 + 湿润压暗 + 雷电闪白，cmd.Blit 两次过中转 RT 折射场景）+ 世界空间地面涟漪/积水（`RainGround` shader），晴↔暴雨强度过渡（`SetWeather`），WebGL 兼容；URP 接入位于 `Features/RainWeather/URP/`（需手动注册 `RainWeatherRendererFeature`） |
 | **Glass2D** | `Glass2DSurface`, `Glass2DRegistry`, `Glass2DUtil`, `Glass2DCapturePass`, `Glass2DRendererFeature` | — | 2D 世界空间玻璃：URP RendererFeature 抓 cameraColor 成全局锐纹理 + ping-pong 盒状模糊成模糊纹理，玻璃 Shader 屏幕空间采样并按 `_FrostStrength` 插值（毛玻璃/清玻璃折射/彩色/碎裂四合一，同一 shader 参数预设：折射法线扭曲 + 染色 + 边缘高光 + 反光条 + 静态裂纹贴图），WebGL 兼容；URP 接入位于 `Features/Glass2D/URP/`（需手动注册 `Glass2DRendererFeature`） |
+| **SwarmChase** | `SwarmManager`, `SwarmAgents`, `SwarmGrid`, `SwarmSteering`, `SoftBodyResolver` | — | 《土豆兄弟》式怪物追击：直线 seek + boid 分离力（flock push）+ 软体碰撞挤推（怪-怪/怪-玩家），四种移动类型（直扑/蓄力冲锋/绕圈/抖动斜插），WASD 控制主角；自包含 SoA 怪物池 + 均匀网格 + 池化 SpriteRenderer，无伤害/子弹，WebGL 兼容 |
 
 ## Demos 装配层
 
@@ -93,6 +95,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 - `TilemapObstacleAdapter.cs` — 实现 `IObstacleProvider`，提供静态遮挡 cell mask。
 - `GoalDispatcher.cs` — 实现 `IGoalSource`，提供目标点映射。
 - `RainWeatherDemoController.cs` — RainWeather 演示控制器，OnGUI 滑条调雨势强度 + 触发雷电按钮。
+- `SwarmChaseDemoController.cs` — SwarmChase 演示控制器，OnGUI 滑条调分离强度/玩家被推/转向加速/主角速度 + 重生怪群按钮。
 - `Editor/SceneBuilder.cs` — `Tools > UnityScience > Scene Builder` 一键生成各演示场景。
 
 ## 命名空间
@@ -199,6 +202,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.RainWeather.URP`*（references 含 URP，例外）* | `Features/RainWeather/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.RainWeather` 的 references 为空 |
 | `UnityScience.Glass2D` | `Features/Glass2D/Runtime/` |
 | `UnityScience.Glass2D.URP`*（references 含 URP，例外）* | `Features/Glass2D/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.Glass2D` 的 references 为空 |
+| `UnityScience.SwarmChase` | `Features/SwarmChase/Runtime/` |
 | `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
 ### Editor
@@ -214,6 +218,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.ScreenMirror.Editor` | `UnityScience.ScreenMirror` |
 | `UnityScience.RainWeather.Editor` | `UnityScience.RainWeather` |
 | `UnityScience.Glass2D.Editor` | `UnityScience.Glass2D` |
+| `UnityScience.SwarmChase.Editor` | `UnityScience.SwarmChase` |
 
 ### Tests（全部仅 Editor + TestAssemblies）
 

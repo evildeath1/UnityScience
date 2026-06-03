@@ -10,7 +10,8 @@
         "UnityScience.FogOfWar",
         "UnityScience.ScreenMirror",
         "UnityScience.RainWeather",
-        "UnityScience.Glass2D"
+        "UnityScience.Glass2D",
+        "UnityScience.SwarmChase"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

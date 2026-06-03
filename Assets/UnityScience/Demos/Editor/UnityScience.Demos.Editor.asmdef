@@ -13,7 +13,8 @@
         "UnityScience.ScreenMirror",
         "UnityScience.RainWeather",
         "UnityScience.RainWeather.Editor",
-        "UnityScience.Glass2D"
+        "UnityScience.Glass2D",
+        "UnityScience.SwarmChase"
     ],
     "includePlatforms": [
         "Editor"
