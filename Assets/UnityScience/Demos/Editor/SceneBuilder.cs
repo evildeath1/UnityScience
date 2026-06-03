@@ -525,7 +525,7 @@ public static class SceneBuilder
     // =========================================================
     //  Glass2D 2D 玻璃效果演示场景
     // =========================================================
-    [MenuItem("Tools/UnityScience/Scene Builder/Glass2D 玻璃效果 (2D Glass)")]
+    [MenuItem("Tools/UnityScience/Scene Builder/9 - Glass2D 玻璃效果")]
     public static void BuildGlass2DScene()
     {
         var scene = CreateCleanScene("Glass2DDemo");
