@@ -8,14 +8,19 @@ using UnityEngine;
 /// </summary>
 public static class SoftBodyResolver
 {
-    /// <summary>执行一次重叠解算，返回本次"玩家应被推开"的位移（已乘 playerPushBack）。</summary>
+    /// <summary>执行一次重叠解算（先怪-怪、再怪-玩家），返回本次"玩家应被推开"的位移（已乘 playerPushBack）。</summary>
     public static Vector2 Resolve(SwarmAgents a, SwarmGrid grid, SwarmChaseConfig cfg, Vector2 playerPos)
     {
-        Vector2 playerPush = Vector2.zero;
-        int cap = a.Capacity;
-        float maxR = cfg.monsterRadius;
+        ResolveMonsterPairs(a, grid, cfg);
+        return ResolvePlayerOverlap(a, cfg, playerPos);
+    }
 
-        // —— 怪-怪 ——
+    /// <summary>怪-怪：重叠对（仅 j&gt;i 处理一次）沿连线各退一半重叠量。</summary>
+    private static void ResolveMonsterPairs(SwarmAgents a, SwarmGrid grid, SwarmChaseConfig cfg)
+    {
+        int cap = a.Capacity;
+        float maxR = cfg.MaxRadius;   // 用最大可能半径估计查询范围，保证大怪/小怪互查邻域不漏
+
         for (int i = 0; i < cap; i++)
         {
             if (!a.Alive[i]) continue;
@@ -45,9 +50,15 @@ public static class SoftBodyResolver
                 a.Positions[j] -= n * half;
             }
         }
+    }
 
-        // —— 怪-玩家 ——
+    /// <summary>怪-玩家：怪不会穿过玩家圆，被完全推出；返回玩家按 playerPushBack 比例被反向轻推的累计位移。</summary>
+    private static Vector2 ResolvePlayerOverlap(SwarmAgents a, SwarmChaseConfig cfg, Vector2 playerPos)
+    {
+        Vector2 playerPush = Vector2.zero;
+        int cap = a.Capacity;
         float pr = cfg.playerRadius;
+
         for (int i = 0; i < cap; i++)
         {
             if (!a.Alive[i]) continue;

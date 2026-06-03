@@ -15,9 +15,37 @@ public class SwarmChaseConfig : ScriptableObject
     [Min(1)]
     public int maxMonsters = 300;
 
-    [Tooltip("单个怪物碰撞半径（米）。")]
+    [Header("怪物体积（按类型，米）")]
+    [Tooltip("直扑 Chaser 的碰撞半径（米）。")]
     [Min(0.01f)]
-    public float monsterRadius = 0.45f;
+    public float chaserRadius = 0.45f;
+
+    [Tooltip("冲锋 Charger 的碰撞半径（米）。")]
+    [Min(0.01f)]
+    public float chargerRadius = 0.70f;
+
+    [Tooltip("绕圈 Orbiter 的碰撞半径（米）。")]
+    [Min(0.01f)]
+    public float orbiterRadius = 0.35f;
+
+    [Tooltip("抖动 Jitter 的碰撞半径（米）。")]
+    [Min(0.01f)]
+    public float jitterRadius = 0.40f;
+
+    /// <summary>返回指定类型的碰撞半径（米）。</summary>
+    public float RadiusFor(MonsterArchetype type)
+    {
+        switch (type)
+        {
+            case MonsterArchetype.Charger: return chargerRadius;
+            case MonsterArchetype.Orbiter: return orbiterRadius;
+            case MonsterArchetype.Jitter:  return jitterRadius;
+            default:                        return chaserRadius;   // Chaser
+        }
+    }
+
+    /// <summary>四种类型中的最大半径（米），供网格 cell 与挤推查询估计"最大可能邻居"。</summary>
+    public float MaxRadius => Mathf.Max(Mathf.Max(chaserRadius, chargerRadius), Mathf.Max(orbiterRadius, jitterRadius));
 
     [Header("分离力（boid flock push）")]
     [Tooltip("分离检测半径（米）：此半径内的同类怪物会互相推开，避免完全叠成一点。")]

@@ -28,12 +28,12 @@ public class SwarmManager
         cfg = config;
         agents = new SwarmAgents(cfg.maxMonsters);
         // 网格格子取分离半径与"两怪半径和"的较大者，保证 3×3 邻域即可覆盖所有交互
-        float cell = Mathf.Max(cfg.separationRadius, cfg.monsterRadius * 2f);
+        float cell = Mathf.Max(cfg.separationRadius, cfg.MaxRadius * 2f);
         grid = new SwarmGrid(cfg.arenaSize.x, cfg.arenaSize.y, cell, cfg.maxMonsters);
     }
 
-    /// <summary>生成一只怪物，返回槽位索引；池满返回 -1。</summary>
-    public int Spawn(Vector2 pos, MonsterArchetype type) => agents.Spawn(pos, type, cfg.monsterRadius);
+    /// <summary>生成一只怪物（半径按类型取自配置），返回槽位索引；池满返回 -1。</summary>
+    public int Spawn(Vector2 pos, MonsterArchetype type) => agents.Spawn(pos, type, cfg.RadiusFor(type));
 
     public void Clear() => agents.Clear();
 
@@ -41,19 +41,25 @@ public class SwarmManager
     public bool IsAlive(int i) => agents.Alive[i];
     public Vector2 GetPosition(int i) => agents.Positions[i];
     public MonsterArchetype GetArchetype(int i) => agents.Types[i];
+    public float GetRadius(int i) => agents.Radii[i];
 
     public void Tick(float dt)
     {
         if (cfg == null || dt <= 0f) return;
         elapsed += dt;
 
-        int cap = agents.Capacity;
-
-        // 1) 基于当前位置重建网格，供分离力邻居查询
+        // 固定管线：重建网格 → 逐怪转向+积分 → 软体挤推 → 限制在场地内
         RebuildGrid();
+        IntegrateMotion(dt);
+        PlayerPushDelta = ResolveSoftBody();
+        ClampToArena();
+    }
 
-        // 2) 逐怪：期望速度 → 平滑逼近 → 积分
+    /// <summary>逐怪：期望速度（seek+分离）→ 平滑逼近 → 积分位置。</summary>
+    private void IntegrateMotion(float dt)
+    {
         float accel = cfg.steeringAccel;
+        int cap = agents.Capacity;
         for (int i = 0; i < cap; i++)
         {
             if (!agents.Alive[i]) continue;
@@ -62,8 +68,11 @@ public class SwarmManager
             agents.Velocities[i] = v;
             agents.Positions[i] += v * dt;
         }
+    }
 
-        // 3) 软体挤推（位置已变，每次迭代重建网格以反映新位置）
+    /// <summary>软体挤推（位置已变，每次迭代重建网格以反映新位置）；返回玩家应被推开的累计位移。</summary>
+    private Vector2 ResolveSoftBody()
+    {
         Vector2 push = Vector2.zero;
         int iterations = Mathf.Max(1, cfg.softPushIterations);
         for (int it = 0; it < iterations; it++)
@@ -71,10 +80,7 @@ public class SwarmManager
             RebuildGrid();
             push += SoftBodyResolver.Resolve(agents, grid, cfg, TargetPosition);
         }
-        PlayerPushDelta = push;
-
-        // 4) 限制在场地内
-        ClampToArena();
+        return push;
     }
 
     private void RebuildGrid()

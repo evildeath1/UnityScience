@@ -11,7 +11,7 @@ public class SwarmRenderer
     private readonly SpriteRenderer[] pool;
     private readonly Color[] typeColors;
 
-    public SwarmRenderer(int capacity, Transform parent, Sprite sprite, float monsterRadius, Color[] typeColors)
+    public SwarmRenderer(int capacity, Transform parent, Sprite sprite, Color[] typeColors)
     {
         this.typeColors = typeColors;
         if (sprite == null) sprite = CreateCircleSprite();
@@ -19,13 +19,12 @@ public class SwarmRenderer
         var root = new GameObject("SwarmRenderPool").transform;
         root.SetParent(parent, false);
 
-        float diameter = monsterRadius * 2f;
+        // 缩放不在此统一设置——每只怪物体积可不同，由 Sync() 按各自半径逐帧设置 localScale
         pool = new SpriteRenderer[capacity];
         for (int i = 0; i < capacity; i++)
         {
             var go = new GameObject("Monster");
             go.transform.SetParent(root, false);
-            go.transform.localScale = Vector3.one * diameter;
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
             sr.enabled = false;
@@ -43,6 +42,9 @@ public class SwarmRenderer
             {
                 Vector2 p = mgr.GetPosition(i);
                 sr.transform.position = new Vector3(p.x, p.y, 0f);
+                // 逐帧按各自半径设置缩放（sprite 约定 1 世界单位 → localScale=直径）；
+                // 每帧设置以正确处理"重生怪群"复用槽位时的尺寸变化
+                sr.transform.localScale = Vector3.one * (mgr.GetRadius(i) * 2f);
                 int ti = (int)mgr.GetArchetype(i);
                 sr.color = (typeColors != null && ti < typeColors.Length) ? typeColors[ti] : Color.white;
                 if (!sr.enabled) sr.enabled = true;

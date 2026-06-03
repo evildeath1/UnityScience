@@ -58,11 +58,12 @@ mgr.Spawn(new Vector2(5, 3), MonsterArchetype.Chaser);   // 生成，返回索�
 mgr.TargetPosition = player.position;                    // 设置追击目标
 mgr.Tick(Time.deltaTime);                                // 推进一帧
 player.position += (Vector3)mgr.PlayerPushDelta;         // 可选：施加玩家被挤压位移
-// 渲染访问：mgr.Capacity / mgr.IsAlive(i) / mgr.GetPosition(i) / mgr.GetArchetype(i)
+// 渲染访问：mgr.Capacity / mgr.IsAlive(i) / mgr.GetPosition(i) / mgr.GetArchetype(i) / mgr.GetRadius(i)
 ```
 
 ## Config 关键项
 
+- **体积（按类型）**：`chaserRadius`/`chargerRadius`/`orbiterRadius`/`jitterRadius`——四种怪物各自的碰撞半径（米），按类型固定、可在配置中调整；体积影响渲染缩放、软体挤推占位与出生/场地边界（不改速度等行为）。
 - **分离**：`separationRadius`、`separationStrength`（越大越松散、推搡越明显）。
 - **软推**：`softPushIterations`、`playerRadius`、`playerPushBack`（玩家被围压时被推开比例，0=不动）。
 - **转向**：`steeringAccel`（越大越跟手、越接近瞬时设速度，更像 Brotato）。

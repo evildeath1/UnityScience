@@ -61,7 +61,7 @@ public class SwarmChaseHost : MonoBehaviour
 
         Manager = new SwarmManager(config);
         SpawnInitial();
-        swarmRenderer = new SwarmRenderer(config.maxMonsters, transform, monsterSprite, config.monsterRadius, TypeColors);
+        swarmRenderer = new SwarmRenderer(config.maxMonsters, transform, monsterSprite, TypeColors);
     }
 
     private void Update()
@@ -96,8 +96,9 @@ public class SwarmChaseHost : MonoBehaviour
     private void SpawnType(MonsterArchetype type, int n)
     {
         Vector2 center = target != null ? (Vector2)target.position : Vector2.zero;
-        float hx = config.arenaSize.x * 0.5f - config.monsterRadius;
-        float hy = config.arenaSize.y * 0.5f - config.monsterRadius;
+        float r = config.RadiusFor(type);
+        float hx = config.arenaSize.x * 0.5f - r;
+        float hy = config.arenaSize.y * 0.5f - r;
         float clearSq = spawnClearRadius * spawnClearRadius;
 
         for (int k = 0; k < n; k++)
