@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b311e25bd5b1473438453f5929b7d193, type: 3}
+  m_Name: SwarmChaseConfig
+  m_EditorClassIdentifier: 
+  arenaSize: {x: 60, y: 40}
+  maxMonsters: 300
+  chaserRadius: 0.45
+  chargerRadius: 0.7
+  orbiterRadius: 0.35
+  jitterRadius: 0.4
+  separationRadius: 1.2
+  separationStrength: 8
+  steeringAccel: 50
+  softPushIterations: 1
+  playerRadius: 0.5
+  playerPushBack: 0
+  chaserSpeed: 4
+  chargerSpeed: 4.5
+  chargeTriggerRange: 7
+  windupTime: 0.4
+  lungeTime: 0.4
+  lungeSpeed: 14
+  recoverTime: 1
+  orbiterSpeed: 5.5
+  orbitRange: 5
+  orbitBand: 1.2
+  jitterSpeed: 5
+  jitterFreq: 7
+  jitterAmplitude: 3
