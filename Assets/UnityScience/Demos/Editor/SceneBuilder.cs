@@ -564,6 +564,10 @@ public static class SceneBuilder
         else
             Debug.LogWarning("[SceneBuilder] 找不到 Shader UnityScience/Glass2D，玻璃将使用默认材质。");
 
+        // 示例裂纹贴图（碎裂预设用；RG=局部法线，B=裂纹遮罩）
+        var crackTex = AssetDatabase.LoadAssetAtPath<Texture2D>(
+            "Assets/UnityScience/Features/Glass2D/Runtime/Textures/Glass2DCrack_Sample.png");
+
         // 四块预设玻璃
         var presets = new (string name, System.Action<Glass2DSurface> cfg, float x)[]
         {
@@ -576,7 +580,7 @@ public static class SceneBuilder
                                s.edgeGlowColor = new Color(0.6f, 1f, 1f, 1f); s.edgeGlowWidth = 0.05f;
                                s.edgeGlowIntensity = 0.5f; }, 2f),
             ("Cracked", s => { s.frostStrength = 0.1f; s.tint = new Color(0.9f, 0.92f, 0.95f, 0.5f);
-                               s.crackIntensity = 0.8f; s.crackDistort = 8f;
+                               s.crackIntensity = 0.8f; s.crackDistort = 8f; s.crackMap = crackTex;
                                s.edgeGlowWidth = 0.04f; s.edgeGlowIntensity = 0.3f; }, 6f),
         };
 

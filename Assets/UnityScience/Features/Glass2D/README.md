@@ -30,6 +30,8 @@
 | 反光条 | `glossColor` / `glossWidth` / `glossSpeed` | 斜向流动反光带，width=0 关闭 |
 | 裂纹 | `crackMap` / `crackIntensity` / `crackDistort` / `crackTint` | 裂纹贴图(RG=法线,B=遮罩)，intensity 可运行时调（越打越碎） |
 
+> 已随附示例裂纹贴图 `Runtime/Textures/Glass2DCrack_Sample.png`（蛛网状，按线性/非 sRGB 导入）。`Tools > UnityScience > Glass2D > Create Cracked Glass` 与 Scene Builder 的碎裂预设会自动挂上它；自备裂纹图时注意在导入设置里关闭 sRGB（RG 当法线数据用）。
+
 ## RendererFeature 参数
 
 | 字段 | 默认 | 说明 |

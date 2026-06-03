@@ -66,9 +66,13 @@ public static class Glass2DMenu
         s.crackTint = Color.white;
         s.edgeGlowWidth = 0.04f;
         s.edgeGlowIntensity = 0.3f;
+        // 自动挂上示例裂纹贴图（RG=局部法线，B=亮度遮罩）；须在 Finish 之前赋值以便 Apply 写入 MPB
+        s.crackMap = AssetDatabase.LoadAssetAtPath<Texture>(
+            "Assets/UnityScience/Features/Glass2D/Runtime/Textures/Glass2DCrack_Sample.png");
         Finish(s);
-        EditorUtility.DisplayDialog("提示",
-            "碎裂玻璃需在 Inspector 给 Crack Map 指定一张裂纹贴图（RG=局部法线，B=亮度遮罩）。", "好的");
+        if (s.crackMap == null)
+            EditorUtility.DisplayDialog("提示",
+                "未找到示例裂纹贴图，请在 Inspector 给 Crack Map 指定一张裂纹贴图（RG=局部法线，B=亮度遮罩）。", "好的");
     }
 
     private static Glass2DSurface CreateGlassQuad(string name)
