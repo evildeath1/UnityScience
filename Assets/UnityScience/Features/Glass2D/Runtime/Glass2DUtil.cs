@@ -5,9 +5,9 @@ using UnityEngine;
 /// </summary>
 public enum Glass2DDownsample
 {
-    Full = 1,
-    Half = 2,
-    Quarter = 4,
+    Full = 2,
+    Half = 4,
+    Quarter = 8,
 }
 
 /// <summary>

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 /// <summary>
@@ -15,15 +16,16 @@ public class Glass2DRendererFeature : ScriptableRendererFeature
     [Tooltip("锐抓屏降采样档：Full=1x / Half=0.5x / Quarter=0.25x")]
     public Glass2DDownsample captureDownsample = Glass2DDownsample.Half;
 
-    [Tooltip("模糊源降采样档（更小更快）")]
+    [Tooltip("高斯模糊基底分辨率档（越低越糊越省）")]
     public Glass2DDownsample blurDownsample = Glass2DDownsample.Quarter;
 
     [Range(0, 6)]
-    [Tooltip("毛玻璃 ping-pong 模糊迭代次数（0=不模糊）")]
-    public int blurIterations = 3;
+    [Tooltip("H+V 高斯迭代轮数（每轮 2 次 Blit，0=不模糊；轮数越多越宽越糊）")]
+    public int blurIterations = 5;
 
-    [Tooltip("单次模糊基础偏移（逐迭代递增）")]
-    public float blurOffset = 1.5f;
+    [Range(0.5f, 2.0f)]
+    [Tooltip("全局高斯模糊采样间距倍率（默认 1.3；加宽优先用迭代轮数与降采样档，>2 会出块状）")]
+    public float blurStrength = 1.3f;
 
     private Glass2DCapturePass pass;
     private Material blurMaterial;
@@ -46,7 +48,7 @@ public class Glass2DRendererFeature : ScriptableRendererFeature
         if (renderingData.cameraData.cameraType != CameraType.Game) return;
 
         pass.renderPassEvent = captureEvent;
-        pass.Setup(captureDownsample, blurDownsample, blurIterations, blurOffset, blurMaterial);
+        pass.Setup(captureDownsample, blurDownsample, blurIterations, blurStrength, blurMaterial);
         renderer.EnqueuePass(pass);
     }
 

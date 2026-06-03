@@ -6,7 +6,7 @@
 ## 工作原理
 
 1. URP `Glass2DRendererFeature` 在 `captureEvent`（默认 `AfterRenderingOpaques`）把 `cameraColor` 降采样抓成全局锐纹理 `_Glass2DTex`。
-2. 对锐图做 N 次 ping-pong 盒状模糊得到 `_Glass2DBlurTex`（供毛玻璃）。
+2. 对锐图做可分离高斯模糊（水平 Pass + 垂直 Pass，多轮 ping-pong）得到 `_Glass2DBlurTex`（供毛玻璃）——大范围模糊靠「低分辨率基底 + 多轮 H+V 迭代」获得，全局 `blurStrength` 调每轮采样间距，全程硬件双线性插值，平滑无块状。
 3. 玻璃材质（透明队列）用屏幕空间 UV 采样两张纹理，按 `_FrostStrength` 插值，叠加折射扭曲 / 染色 / 边缘高光 / 反光条 / 裂纹。
 
 一份抓取 + 模糊供任意多块玻璃共享；无活跃玻璃时整条 Pass 跳过，零开销。
@@ -38,9 +38,9 @@
 |---|---|---|
 | `captureEvent` | `AfterRenderingOpaques` | 抓屏阶段；玻璃渲染阶段必须**晚于**它 |
 | `captureDownsample` | `Half` | 锐抓屏降采样档 |
-| `blurDownsample` | `Quarter` | 模糊源降采样档（更小更快） |
-| `blurIterations` | 3 | 毛玻璃模糊迭代次数（0=不模糊） |
-| `blurOffset` | 1.5 | 单次模糊基础偏移（逐迭代递增） |
+| `blurDownsample` | `Quarter` | 高斯模糊基底分辨率档（越低越糊越省） |
+| `blurIterations` | 5 | H+V 高斯迭代轮数（每轮 2 次 Blit，0=不模糊；越多越宽越糊） |
+| `blurStrength` | 1.3 | 全局高斯模糊采样间距倍率（Range 0.5~2.0；加宽优先用迭代轮数与降采样档，>2 会出块状） |
 
 ## 反馈循环约定
 
