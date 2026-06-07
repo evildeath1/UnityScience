@@ -11,7 +11,8 @@
         "UnityScience.ScreenMirror",
         "UnityScience.RainWeather",
         "UnityScience.Glass2D",
-        "UnityScience.SwarmChase"
+        "UnityScience.SwarmChase",
+        "UnityScience.Afterimage"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

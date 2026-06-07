@@ -14,7 +14,8 @@
         "UnityScience.RainWeather",
         "UnityScience.RainWeather.Editor",
         "UnityScience.Glass2D",
-        "UnityScience.SwarmChase"
+        "UnityScience.SwarmChase",
+        "UnityScience.Afterimage"
     ],
     "includePlatforms": [
         "Editor"

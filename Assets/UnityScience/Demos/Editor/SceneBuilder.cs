@@ -577,6 +577,44 @@ public static class SceneBuilder
         Debug.Log("SwarmChaseDemo 场景已创建：~150 混合类型怪物。进入 PlayMode，WASD 控制主角观察追击与挤压。");
     }
 
+    // =========================================================
+    //  11. Afterimage 残影渐消演示场景
+    // =========================================================
+    [MenuItem("Tools/UnityScience/Scene Builder/11 - Afterimage 残影渐消")]
+    public static void BuildAfterimageScene()
+    {
+        var scene = CreateCleanScene("AfterimageDemo");
+
+        var cam = CreateCamera(scene, 6f);
+        cam.backgroundColor = new Color(0.06f, 0.07f, 0.10f, 1f);
+
+        // 移动的精灵（黄色方块 + 发射器）
+        var moverGo = new GameObject("Mover");
+        SceneManager.MoveGameObjectToScene(moverGo, scene);
+        moverGo.transform.position = Vector3.zero;
+        moverGo.transform.localScale = Vector3.one * 1.2f;
+        var sr = moverGo.AddComponent<SpriteRenderer>();
+        sr.sprite = GetOrCreateColorSprite("AfterimageMover", new Color(1f, 0.85f, 0.3f));
+        sr.sortingOrder = 10;
+        var emitter = moverGo.AddComponent<AfterimageEmitter>();
+        emitter.source = sr;
+
+        // 演示控制器（OnGUI 实时调参）
+        var ctrlGo = new GameObject("AfterimageDemoController");
+        SceneManager.MoveGameObjectToScene(ctrlGo, scene);
+        var ctrl = ctrlGo.AddComponent<AfterimageDemoController>();
+        ctrl.emitter = emitter;
+        ctrl.mover = moverGo.transform;
+
+        CreateInfoText(scene,
+            "Afterimage 残影渐消：黄色方块自动来回巡逻并在身后留下逐渐淡出的残影。" +
+            "WASD 可手动移动；OnGUI 滑条实时调喷发距离/寿命/透明度/染色强度，" +
+            "可切 Alpha/Additive，按钮手动冲刺喷发。");
+
+        FinishScene(scene, "AfterimageDemo");
+        Debug.Log("AfterimageDemo 场景已创建：进入 PlayMode 观察残影渐消（WASD 手动移动）。");
+    }
+
     [MenuItem("Tools/UnityScience/Scene Builder/9 - Glass2D 玻璃效果")]
     public static void BuildGlass2DScene()
     {
