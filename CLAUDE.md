@@ -10,7 +10,7 @@ UnityScience 是基于 Unity 2022.3.10f1 LTS + URP 14.0.8 的 **功能合集仓�
 
 ```
 Assets/UnityScience/
-├── Features/                       # 12 个功能模块，每个独立
+├── Features/                       # 13 个功能模块，每个独立
 │   ├── EntityFramework/            # ECS 实体池 + 碰撞 + GPU 批渲染
 │   ├── Light2D/                    # 2D 点光源 + 软阴影
 │   ├── SpineGPUAnimation/          # Spine 骨骼烘焙 + GPU 蒙皮
@@ -80,6 +80,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | **RainWeather** | `RainWeatherController`, `RainWeatherRegistry`, `RainWeatherConfig`, `RainGroundSurface`, `RainWeatherComposePass`, `RainWeatherRendererFeature` | — | 2D 雨水天气：全屏 URP 后处理（多层 UV 雨丝 + 镜头水珠折射 + 湿润压暗 + 雷电闪白，cmd.Blit 两次过中转 RT 折射场景）+ 世界空间地面涟漪/积水（`RainGround` shader），晴↔暴雨强度过渡（`SetWeather`），WebGL 兼容；URP 接入位于 `Features/RainWeather/URP/`（需手动注册 `RainWeatherRendererFeature`） |
 | **Glass2D** | `Glass2DSurface`, `Glass2DRegistry`, `Glass2DUtil`, `Glass2DCapturePass`, `Glass2DRendererFeature` | — | 2D 世界空间玻璃：URP RendererFeature 抓 cameraColor 成全局锐纹理 + 可分离高斯模糊成模糊纹理（水平/垂直两 Pass 多轮 ping-pong，低分辨率基底 + 全局 `blurStrength` 调强度，硬件双线性平滑无块状），玻璃 Shader 屏幕空间采样并按 `_FrostStrength` 插值（毛玻璃/清玻璃折射/彩色/碎裂四合一，同一 shader 参数预设：折射法线扭曲 + 染色 + 边缘高光 + 反光条 + 静态裂纹贴图），WebGL 兼容；URP 接入位于 `Features/Glass2D/URP/`（需手动注册 `Glass2DRendererFeature`） |
 | **SwarmChase** | `SwarmManager`, `SwarmAgents`, `SwarmGrid`, `SwarmSteering`, `SoftBodyResolver` | — | 《土豆兄弟》式怪物追击：直线 seek + boid 分离力（flock push）+ 软体碰撞挤推（怪-怪/怪-玩家），四种移动类型（直扑/蓄力冲锋/绕圈/抖动斜插），WASD 控制主角；自包含 SoA 怪物池 + 均匀网格 + 池化 SpriteRenderer，无伤害/子弹，WebGL 兼容 |
+| **Afterimage** | `AfterimageEmitter`, `AfterimagePool`, `AfterimageUtil`, `GhostSnapshot` | — | 通用精灵残影：挂 `AfterimageEmitter` 于任意 SpriteRenderer，移动按距离/速度自动喷发（或 `EmitBurst` 手动）逐渐淡出的快照幽灵；全局共享池（懒加载单例）+ 两共享材质（Alpha/Additive），可配染色色/强度/寿命/淡出曲线，管线无关、运行时零分配、WebGL 兼容 |
 
 ## Demos 装配层
 
@@ -96,6 +97,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 - `GoalDispatcher.cs` — 实现 `IGoalSource`，提供目标点映射。
 - `RainWeatherDemoController.cs` — RainWeather 演示控制器，OnGUI 滑条调雨势强度 + 触发雷电按钮。
 - `SwarmChaseDemoController.cs` — SwarmChase 演示控制器，OnGUI 滑条调分离强度/玩家被推/转向加速/主角速度 + 重生怪群按钮。
+- `AfterimageDemoController.cs` — Afterimage 演示控制器，自动巡逻/WASD 移动精灵，OnGUI 调喷发距离/寿命/透明度/染色强度 + Alpha/Additive 切换 + 冲刺 Burst 按钮。
 - `Editor/SceneBuilder.cs` — `Tools > UnityScience > Scene Builder` 一键生成各演示场景。
 
 ## 命名空间
@@ -203,6 +205,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.Glass2D` | `Features/Glass2D/Runtime/` |
 | `UnityScience.Glass2D.URP`*（references 含 URP，例外）* | `Features/Glass2D/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.Glass2D` 的 references 为空 |
 | `UnityScience.SwarmChase` | `Features/SwarmChase/Runtime/` |
+| `UnityScience.Afterimage` | `Features/Afterimage/Runtime/` |
 | `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
 ### Editor
@@ -219,6 +222,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.RainWeather.Editor` | `UnityScience.RainWeather` |
 | `UnityScience.Glass2D.Editor` | `UnityScience.Glass2D` |
 | `UnityScience.SwarmChase.Editor` | `UnityScience.SwarmChase` |
+| `UnityScience.Afterimage.Editor` | `UnityScience.Afterimage` |
 
 ### Tests（全部仅 Editor + TestAssemblies）
 
