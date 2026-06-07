@@ -133,9 +133,7 @@ public class AfterimagePool : MonoBehaviour
         active[idx] = true;
         spawnSeq[idx] = seqCounter++;
 
-        float a = AfterimageUtil.FadedAlpha(0f, snap.lifetime, snap.startAlpha, snap.fadeCurve);
-        var bc = snap.baseColor;
-        sr.color = new Color(bc.r, bc.g, bc.b, a);
+        WriteFadedColor(idx);   // age=0 起始色
         sr.enabled = true;
     }
 
@@ -156,10 +154,16 @@ public class AfterimagePool : MonoBehaviour
             ages[i] += dt;
             if (ages[i] >= lifetimes[i]) { Recycle(i); continue; }
 
-            float a = AfterimageUtil.FadedAlpha(ages[i], lifetimes[i], startAlphas[i], fadeCurves[i]);
-            var c = baseColors[i];
-            ghosts[i].color = new Color(c.r, c.g, c.b, a);
+            WriteFadedColor(i);
         }
+    }
+
+    /// <summary>按当前年龄计算淡出透明度并写入幽灵颜色（RGB 保留源色，A 由淡出曲线决定）。每帧零分配。</summary>
+    private void WriteFadedColor(int idx)
+    {
+        float a = AfterimageUtil.FadedAlpha(ages[idx], lifetimes[idx], startAlphas[idx], fadeCurves[idx]);
+        var c = baseColors[idx];
+        ghosts[idx].color = new Color(c.r, c.g, c.b, a);
     }
 
     private void Recycle(int idx)
