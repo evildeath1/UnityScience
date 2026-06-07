@@ -51,8 +51,19 @@ emitter.EmitBurst();
 
 `Tools > UnityScience > Scene Builder > 11 - Afterimage 残影渐消` 一键生成演示场景：黄色方块自动巡逻，OnGUI 滑条实时调参，可切 Alpha/Additive，按钮手动冲刺。
 
+## 构建说明（重要）
+
+残影材质在运行时经 `Shader.Find("UnityScience/Afterimage")` 创建，没有任何材质资产/场景显式引用该 shader。**打 player / WebGL 包时 Unity 可能把它剥离**，导致染色与 Additive 在构建里失效（淡出仍正常，会退回 `Sprites/Default`）。
+
+要在构建中保留完整效果，二选一：
+- 把 `UnityScience/Afterimage` 加入 `Project Settings > Graphics > Always Included Shaders`；或
+- 在某个进入构建的场景里放一个引用该 shader 的材质。
+
+编辑器 / PlayMode 不受影响。
+
 ## 设计要点
 
-- alpha 走 `SpriteRenderer.color.a`（顶点色路径），tint 走 `MaterialPropertyBlock`，混合模式走两个共享材质 → 每帧零分配、材质实例数恒为 2。
+- alpha 走 `SpriteRenderer.color.a`（经 `UnitySprites.cginc` 的 `SpriteVert`，无论顶点色还是 `_RendererColor` 路径都正确生效），tint 走 `MaterialPropertyBlock`，混合模式走两个共享材质 → 每帧零分配、材质实例数恒为 2。
+- shader 复用 Unity 自带精灵顶点路径，正确支持源的 `flipX` / `flipY` 与 PixelSnap。
 - 只支持 `SpriteRenderer` 源（不含 Mesh / SDFFrameBlend / Spine）。
 - 纯逻辑抽到 `AfterimageUtil` 以可单测。
