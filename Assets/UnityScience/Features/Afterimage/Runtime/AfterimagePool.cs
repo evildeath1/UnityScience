@@ -21,7 +21,10 @@ public class AfterimagePool : MonoBehaviour
             if (instance == null)
             {
                 var go = new GameObject("~AfterimagePool");
-                go.hideFlags = HideFlags.HideAndDontSave;
+                // 仅 HideInHierarchy（不含 DontSave）：保持隐藏，但作为普通运行时对象在退出播放时随场景重载被销毁，
+                // 触发 OnDestroy 释放共享材质。若用 HideAndDontSave，DontSave 会让本对象及 Ghost 子物体退出播放后残留为孤儿，
+                // 而其引用的运行时材质已被销毁 → 渲染成品红错误色（紫色残影永不消失）。
+                go.hideFlags = HideFlags.HideInHierarchy;
                 instance = go.AddComponent<AfterimagePool>();
                 instance.Init(DefaultCapacity);
             }
