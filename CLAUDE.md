@@ -10,7 +10,7 @@ UnityScience 是基于 Unity 2022.3.10f1 LTS + URP 14.0.8 的 **功能合集仓�
 
 ```
 Assets/UnityScience/
-├── Features/                       # 13 个功能模块，每个独立
+├── Features/                       # 14 个功能模块，每个独立
 │   ├── EntityFramework/            # ECS 实体池 + 碰撞 + GPU 批渲染
 │   ├── Light2D/                    # 2D 点光源 + 软阴影
 │   ├── SpineGPUAnimation/          # Spine 骨骼烘焙 + GPU 蒙皮
@@ -18,7 +18,8 @@ Assets/UnityScience/
 │   ├── SDFGenerator/               # 8SSEDT SDF 生成工具（Editor）
 │   ├── ParticleToSpriteSheet/      # 粒子帧捕获工具（Editor）
 │   ├── DynamicAvoidance/           # 流场 + ORCA 动态避障
-│   └── SwarmChase/                 # 土豆兄弟式怪物追击（seek + 分离 + 软挤推）
+│   ├── SwarmChase/                 # 土豆兄弟式怪物追击（seek + 分离 + 软挤推）
+│   └── CrowdFlow/                  # 2000 单位共享目标寻路避障（整图流场 + 廉价避障 + 动态障碍）
 ├── Demos/                          # 多 Feature 装配演示（唯一允许跨 Feature 的位置）
 │   ├── Runtime/                    # GameManager、DemoSpawner、Adapter 等装配脚本
 │   ├── Editor/                     # SceneBuilder 等编辑器装配工具
@@ -81,6 +82,7 @@ Get-ChildItem Assets/UnityScience/Features/*/Runtime/*.asmdef | ForEach-Object {
 | **Glass2D** | `Glass2DSurface`, `Glass2DRegistry`, `Glass2DUtil`, `Glass2DCapturePass`, `Glass2DRendererFeature` | — | 2D 世界空间玻璃：URP RendererFeature 抓 cameraColor 成全局锐纹理 + 可分离高斯模糊成模糊纹理（水平/垂直两 Pass 多轮 ping-pong，低分辨率基底 + 全局 `blurStrength` 调强度，硬件双线性平滑无块状），玻璃 Shader 屏幕空间采样并按 `_FrostStrength` 插值（毛玻璃/清玻璃折射/彩色/碎裂四合一，同一 shader 参数预设：折射法线扭曲 + 染色 + 边缘高光 + 反光条 + 静态裂纹贴图），WebGL 兼容；URP 接入位于 `Features/Glass2D/URP/`（需手动注册 `Glass2DRendererFeature`） |
 | **SwarmChase** | `SwarmManager`, `SwarmAgents`, `SwarmGrid`, `SwarmSteering`, `SoftBodyResolver` | — | 《土豆兄弟》式怪物追击：直线 seek + boid 分离力（flock push）+ 软体碰撞挤推（怪-怪/怪-玩家），四种移动类型（直扑/蓄力冲锋/绕圈/抖动斜插），WASD 控制主角；自包含 SoA 怪物池 + 均匀网格 + 池化 SpriteRenderer，无伤害/子弹，WebGL 兼容 |
 | **Afterimage** | `AfterimageEmitter`, `AfterimagePool`, `AfterimageUtil`, `GhostSnapshot` | — | 通用精灵残影：挂 `AfterimageEmitter` 于任意 SpriteRenderer，移动按距离/速度自动喷发（或 `EmitBurst` 手动）逐渐淡出的快照幽灵；全局共享池（懒加载单例）+ 两共享材质（Alpha/Additive），可配染色色/强度/寿命/淡出曲线，管线无关、运行时零分配、WebGL 兼容 |
+| **CrowdFlow** | `CrowdManager`, `CrowdAgents`, `CrowdFlowField`, `CrowdFlowFieldBaker`, `CrowdCostField`, `CrowdClearanceField`, `CrowdGrid`, `CrowdSteering`, `CrowdSoftBody` | `ICrowdObstacleSource`（障碍批量源） | 约 2000 单位共享少数目标的寻路避障，WebGL 纯 CPU 单线程、运行时零分配：每目标一张**整图流场**（8 邻接 Dijkstra 积分场，断点续算 + 帧预算时间切片）全员 O(1) 采样；局部用**廉价 boid 分离 + 软体重叠推开**替代 ORCA（高密度同目标不死锁）；**动态障碍三类全支持**——单位互避、移动环境障碍（Boss/载具单向推开不进流场）、可破坏地形（改 CPU `CostField` → 脏标记驱动流场/距离场增量重烘，**零 GPU 回读无 stall**）；近墙排斥/沿墙滑动基于 CPU 8SSEDT `ClearanceField`；自带 `CrowdFlowHost`（WASD 移动目标 + 鼠标造/拆墙演示）+ 实例化渲染。**关键取舍**：移动/避障关键路径全 CPU（WebGL 高频地形 + 无异步回读下，GPU 算 SDF 喂 CPU 会持续 stall）；GPU JFA SDF 仅作可选纯视觉伴生 |
 
 ## Demos 装配层
 
@@ -206,6 +208,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.Glass2D.URP`*（references 含 URP，例外）* | `Features/Glass2D/URP/Runtime/` — 把 URP 依赖隔离到独立子 asmdef，保持主 `UnityScience.Glass2D` 的 references 为空 |
 | `UnityScience.SwarmChase` | `Features/SwarmChase/Runtime/` |
 | `UnityScience.Afterimage` | `Features/Afterimage/Runtime/` |
+| `UnityScience.CrowdFlow` | `Features/CrowdFlow/Runtime/` |
 | `UnityScience.Demos` | `Demos/Runtime/`（references 全部 Feature.Runtime） |
 
 ### Editor
@@ -223,6 +226,7 @@ unity -runTests -testPlatform EditMode -projectPath . -assemblyNames UnityScienc
 | `UnityScience.Glass2D.Editor` | `UnityScience.Glass2D` |
 | `UnityScience.SwarmChase.Editor` | `UnityScience.SwarmChase` |
 | `UnityScience.Afterimage.Editor` | `UnityScience.Afterimage` |
+| `UnityScience.CrowdFlow.Editor` | `UnityScience.CrowdFlow` |
 
 ### Tests（全部仅 Editor + TestAssemblies）
 
