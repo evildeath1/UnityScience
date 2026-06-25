@@ -7,7 +7,7 @@ using UnityEngine;
 /// 任何实际改变都会自增 <see cref="Version"/>（流场据此判断是否需要重烘）并扩张脏矩形 DirtyMin/Max
 /// （ClearanceField 据此做增量重算）。全 CPU、无 GPU 回读，因此高频地形变化不产生同步 stall。
 /// </summary>
-internal sealed class CrowdCostField
+public sealed class CrowdCostField
 {
     public readonly CrowdGridSpace Space;
     public readonly byte[] Blocked;     // 0=可走 1=墙
